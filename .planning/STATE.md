@@ -4,12 +4,12 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 02
 status: executing
-last_updated: "2026-05-27T10:43:57.598Z"
+last_updated: "2026-05-27T10:55:06.028Z"
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 25
 ---
 
@@ -56,3 +56,15 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 ## Next Action
 
 Start Phase 02 planning for safe SearXNG search, reranking, and local privacy rotation.
+
+## Decisions
+
+- [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Kept safe-search enforcement out of runtime config; every SearXNG request hard-forces safesearch=2. — Preserves D-01 and prevents client or env downgrade paths.
+- [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Kept SearXNG internal to the Docker Compose network by default; only the MCP server is host-published. — Mitigates the Docker service exposure threat while preserving local development access through MCP.
+- [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Required WEBSEARCH_RERANK_CANDIDATES to be at least WEBSEARCH_MAX_RESULTS so n=20 stays serviceable. — Preserves SRCH-04 before the reranking plan consumes the candidate cap.
+
+## Performance Metrics
+
+| Phase | Plan | Duration | Notes |
+|-------|------|----------|-------|
+| Phase 02-safe-search-reranking-and-local-privacy-rotation P01 | 7min 22s | 3 tasks | 11 files |

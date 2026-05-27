@@ -53,11 +53,11 @@ Plans:
 4. Ranking output includes enough score or rationale metadata to debug ordering.
 5. Local privacy rotation resets or varies session identifiers, cookies, user agent selection, cache state, and timing within configured safety limits.
 
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 Plans:
 **Wave 1**
 
-- [ ] 02-01-PLAN.md — Replace the deterministic stub with real SearXNG search, strict `safesearch=2`, preserved result caps, and Docker SearXNG wiring.
+- [x] 02-01-PLAN.md — Replace the deterministic stub with real SearXNG search, strict `safesearch=2`, preserved result caps, and Docker SearXNG wiring.
 
 **Wave 2** *(blocked on Wave 1 completion)*
 

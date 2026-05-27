@@ -24,11 +24,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Search
 
-- [ ] **SRCH-01**: Server queries SearXNG for web search results.
-- [ ] **SRCH-02**: Server enforces `safesearch=2` for SearXNG search requests by default.
-- [ ] **SRCH-03**: Server defaults to `n=5` final results when the client does not specify a count.
-- [ ] **SRCH-04**: Server allows clients to request a custom result count up to the configured maximum.
-- [ ] **SRCH-05**: Server rejects or clamps requested result counts above the configured maximum of 20 for v1.
+- [x] **SRCH-01**: Server queries SearXNG for web search results.
+- [x] **SRCH-02**: Server enforces `safesearch=2` for SearXNG search requests by default.
+- [x] **SRCH-03**: Server defaults to `n=5` final results when the client does not specify a count.
+- [x] **SRCH-04**: Server allows clients to request a custom result count up to the configured maximum.
+- [x] **SRCH-05**: Server rejects or clamps requested result counts above the configured maximum of 20 for v1.
 
 ### Ranking
 
@@ -115,11 +115,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RUN-02 | Phase 1 | Complete |
 | RUN-03 | Phase 1 | Complete |
 | RUN-04 | Phase 1 | Complete |
-| SRCH-01 | Phase 2 | Pending |
-| SRCH-02 | Phase 2 | Pending |
-| SRCH-03 | Phase 2 | Pending |
-| SRCH-04 | Phase 2 | Pending |
-| SRCH-05 | Phase 2 | Pending |
+| SRCH-01 | Phase 2 | Complete |
+| SRCH-02 | Phase 2 | Complete |
+| SRCH-03 | Phase 2 | Complete |
+| SRCH-04 | Phase 2 | Complete |
+| SRCH-05 | Phase 2 | Complete |
 | RANK-01 | Phase 2 | Pending |
 | RANK-02 | Phase 2 | Pending |
 | RANK-03 | Phase 2 | Pending |
