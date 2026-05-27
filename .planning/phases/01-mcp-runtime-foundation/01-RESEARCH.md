@@ -45,7 +45,7 @@ Use Node.js 24 LTS, TypeScript, Express, Zod, and the stable `@modelcontextproto
 
 Streamable HTTP should be implemented as the only MCP transport at `/mcp`, with a separate non-MCP HTTP health endpoint at `/healthz`. [CITED: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports] [CITED: .planning/phases/01-mcp-runtime-foundation/01-CONTEXT.md] The MCP endpoint must handle POST requests with `Accept: application/json, text/event-stream`, should support SSE responses when progress is emitted, and should bind locally for host use while Docker Compose networking keeps it reachable by service name from other containers. [CITED: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports] [CITED: .planning/phases/01-mcp-runtime-foundation/01-CONTEXT.md]
 
-The stub search contract should be deterministic: validate `query` as a non-empty string, validate `n` as an integer defaulting to `WEBSEARCH_DEFAULT_RESULTS=5`, reject or clamp values above `WEBSEARCH_MAX_RESULTS=20`, emit `SEARCH_START` if the client requested progress, and return fixed structured content that echoes normalized inputs without touching SearXNG or crawl4ai. [CITED: .planning/REQUIREMENTS.md] [CITED: https://modelcontextprotocol.io/specification/2025-11-25/server/tools]
+The stub search contract should be deterministic: validate `query` as a non-empty string, validate `n` as an integer defaulting to `WEBSEARCH_DEFAULT_RESULTS=5`, reject values above `WEBSEARCH_MAX_RESULTS=20` in Phase 1, emit `SEARCH_START` if the client requested progress, and return fixed structured content that echoes normalized inputs without touching SearXNG or crawl4ai. [CITED: .planning/REQUIREMENTS.md] [CITED: https://modelcontextprotocol.io/specification/2025-11-25/server/tools]
 
 **Primary recommendation:** Plan a minimal TypeScript MCP server using stable `@modelcontextprotocol/sdk@1.29.0`, Express, Zod, Docker Compose, `/mcp`, `/healthz`, a deterministic `search` stub, and an SDK-based smoke client that verifies initialize, tools/list, tools/call, and `SEARCH_START` progress.
 
@@ -435,17 +435,17 @@ services:
 | A2 | Curl-only `tools/call` checks are insufficient for progress because SDK clients make progress callbacks easier to assert. | Common Pitfalls | Medium; a raw JSON-RPC test can work, but would take more protocol plumbing. |
 | A3 | Phase 1 should document future env vars but only enforce result-count/runtime env vars in code. | Common Pitfalls | Medium; planner may choose to validate all env vars early, but must avoid requiring unused services or API keys. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Exact local MCP client configuration format**
    - What we know: The product contract must be generic and Streamable HTTP. [CITED: .planning/phases/01-mcp-runtime-foundation/01-CONTEXT.md]
    - What's unclear: Codex client configuration for Streamable HTTP may change independently of this project. [ASSUMED]
-   - Recommendation: Document a generic MCP Streamable HTTP URL plus the SDK smoke script as the authoritative Phase 1 verification; include Codex config only if verified during implementation. [CITED: https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/client.md]
+   - Resolution: Document a generic MCP Streamable HTTP URL plus the SDK smoke script as the authoritative Phase 1 verification. Codex-specific config is deferred unless verified during implementation, preserving D-02. [CITED: https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/client.md] [CITED: .planning/phases/01-mcp-runtime-foundation/01-CONTEXT.md]
 
 2. **Reject versus clamp `n > max`**
    - What we know: Requirements allow rejecting or clamping above the configured maximum in v1 search behavior, and Phase 1 success says input validation is required. [CITED: .planning/REQUIREMENTS.md] [CITED: .planning/ROADMAP.md]
    - What's unclear: The user has not locked reject versus clamp for Phase 1. [CITED: .planning/phases/01-mcp-runtime-foundation/01-CONTEXT.md]
-   - Recommendation: Reject with a tool-level validation error for Phase 1 because it proves validation deterministically and avoids hidden input mutation. [ASSUMED]
+   - Resolution: Reject `n > WEBSEARCH_MAX_RESULTS` with a tool-level validation error in Phase 1 because it proves validation deterministically and avoids hidden input mutation. [ASSUMED]
 
 ## Environment Availability
 
