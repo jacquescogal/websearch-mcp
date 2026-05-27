@@ -39,9 +39,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Crawling
 
-- [ ] **CRAWL-01**: Server passes only reranked top candidates to crawl4ai.
-- [ ] **CRAWL-02**: Server captures successful crawl output, failed crawl status, URL, HTTP metadata where available, and extraction timing.
-- [ ] **CRAWL-03**: Server applies crawl timeouts and bounded concurrency.
+- [x] **CRAWL-01**: Server passes only reranked top candidates to crawl4ai.
+- [x] **CRAWL-02**: Server captures successful crawl output, failed crawl status, URL, HTTP metadata where available, and extraction timing.
+- [x] **CRAWL-03**: Server applies crawl timeouts and bounded concurrency.
 - [ ] **CRAWL-04**: Server returns partial results when some crawls fail but enough usable results remain.
 
 ### Noise Reduction
@@ -67,8 +67,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Performance and Observability
 
-- [ ] **PERF-01**: Server enforces configurable timeouts for search, ranking, crawl, and cleanup stages.
-- [ ] **PERF-02**: Server bounds model calls and crawl work by ranking before crawling and capping final result count.
+- [x] **PERF-01**: Server enforces configurable timeouts for search, ranking, crawl, and cleanup stages.
+- [x] **PERF-02**: Server bounds model calls and crawl work by ranking before crawling and capping final result count.
 - [ ] **PERF-03**: Server records structured logs for request lifecycle, durations, stage failures, and filtered result counts.
 - [ ] **PERF-04**: Server includes automated tests or local verification scripts for the main happy path and key failure paths.
 
@@ -124,9 +124,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RANK-02 | Phase 2 | Complete |
 | RANK-03 | Phase 2 | Complete |
 | RANK-04 | Phase 2 | Complete |
-| CRAWL-01 | Phase 3 | Pending |
-| CRAWL-02 | Phase 3 | Pending |
-| CRAWL-03 | Phase 3 | Pending |
+| CRAWL-01 | Phase 3 | Complete |
+| CRAWL-02 | Phase 3 | Complete |
+| CRAWL-03 | Phase 3 | Complete |
 | CRAWL-04 | Phase 3 | Pending |
 | NOISE-01 | Phase 3 | Pending |
 | NOISE-02 | Phase 3 | Pending |
@@ -140,8 +140,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PRIV-02 | Phase 2 | Complete |
 | PRIV-03 | Phase 4 | Pending |
 | PRIV-04 | Phase 2 | Complete |
-| PERF-01 | Phase 3 | Pending |
-| PERF-02 | Phase 3 | Pending |
+| PERF-01 | Phase 3 | Complete |
+| PERF-02 | Phase 3 | Complete |
 | PERF-03 | Phase 4 | Pending |
 | PERF-04 | Phase 4 | Pending |
 
