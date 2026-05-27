@@ -262,6 +262,171 @@ test("pipeline exposes full cleaned markdown only in capped debug metadata", asy
   assert.equal(response.meta.debug?.filteredCandidates, undefined);
 });
 
+test("pipeline fallback crawls additional reranked candidates to satisfy requested clean count", async () => {
+  const events: string[] = [];
+  const cleanupCalls: string[][] = [];
+  const pipeline = createSearchPipeline({ ...config(), crawlMaxPages: 3 }, {
+    searchSearxng: async () => fallbackCandidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => fallbackReranked(),
+    crawlCandidate: async (candidate) => {
+      events.push(`crawl:${candidate.candidateId}`);
+      return {
+        candidateId: candidate.candidateId,
+        url: candidate.url,
+        title: candidate.title,
+        status: "success",
+        markdown: `# ${candidate.title}`,
+        httpStatus: 200,
+        durationMs: 1,
+        attempts: 1
+      };
+    },
+    cleanupCandidates: async ({ candidates }) => {
+      cleanupCalls.push(candidates.map((candidate) => candidate.candidateId));
+      return {
+        retained: candidates
+          .filter((candidate) => candidate.candidateId === "result-1" || candidate.candidateId === "result-3")
+          .map((candidate) => ({
+            candidateId: candidate.candidateId,
+            evidenceExcerpt: `Clean evidence for ${candidate.candidateId}.`,
+            citationUrl: candidate.url,
+            qualityScore: 0.9,
+            reason: "Useful evidence."
+          })),
+        filtered: candidates
+          .filter((candidate) => candidate.candidateId === "result-2")
+          .map((candidate) => ({
+            candidateId: candidate.candidateId,
+            reasonCode: "low_information",
+            reason: "Not enough evidence."
+          })),
+        metadata: {
+          status: "cleaned",
+          model: "gpt-5.4-mini-test",
+          retainedCount: candidates.filter(
+            (candidate) => candidate.candidateId === "result-1" || candidate.candidateId === "result-3"
+          ).length,
+          filteredSummary: {
+            total: candidates.filter((candidate) => candidate.candidateId === "result-2").length,
+            byReason: { low_information: candidates.filter((candidate) => candidate.candidateId === "result-2").length }
+          }
+        }
+      };
+    }
+  });
+
+  const response = await pipeline({ query: "mcp runtime", n: 2 });
+
+  assert.equal(response.status, "complete");
+  assert.equal(response.count, 2);
+  assert.deepEqual(events, ["crawl:result-2", "crawl:result-1", "crawl:result-3"]);
+  assert.deepEqual(cleanupCalls, [["result-2", "result-1"], ["result-3"]]);
+  assert.deepEqual(
+    response.results.map((result) => result.url),
+    ["https://example.com/runtime", "https://example.com/official"]
+  );
+  assert.equal(response.meta.counts.requested, 2);
+  assert.equal(response.meta.counts.returned, 2);
+  assert.equal(response.meta.counts.rerankedSelected, 3);
+  assert.equal(response.meta.counts.crawlAttempted, 3);
+  assert.equal(response.meta.counts.fallbackCrawled, 1);
+  assert.equal(response.meta.counts.cleanupRetained, 2);
+  assert.equal(response.meta.counts.cleanupFiltered, 1);
+  assert.equal(response.meta.counts.cleanupFailed, 0);
+});
+
+test("pipeline returns empty with full metadata when all completed candidates are filtered", async () => {
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async () => candidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => reranked(),
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}`,
+      httpStatus: 200,
+      durationMs: 1,
+      attempts: 1
+    }),
+    cleanupCandidates: async ({ candidates }) => ({
+      retained: [],
+      filtered: candidates.map((candidate) => ({
+        candidateId: candidate.candidateId,
+        reasonCode: "irrelevant",
+        reason: "Does not answer the query."
+      })),
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 0,
+        filteredSummary: {
+          total: candidates.length,
+          byReason: { irrelevant: candidates.length }
+        }
+      }
+    })
+  });
+
+  const response = await pipeline({ query: "mcp runtime", n: 2 });
+
+  assert.equal(response.status, "empty");
+  assert.equal(response.count, 0);
+  assert.deepEqual(response.results, []);
+  assert.equal(response.meta.counts.requested, 2);
+  assert.equal(response.meta.counts.returned, 0);
+  assert.equal(response.meta.counts.cleanupFiltered, 2);
+  assert.equal(response.meta.cleanup.filteredSummary.byReason.irrelevant, 2);
+});
+
+test("pipeline returns empty with crawl failure metadata when every crawl fails", async () => {
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async () => candidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => reranked(),
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "failed",
+      failureReason: "timeout",
+      durationMs: 1,
+      attempts: 1
+    }),
+    cleanupCandidates: async ({ candidates }) => ({
+      retained: [],
+      filtered: candidates.map((candidate) => ({
+        candidateId: candidate.candidateId,
+        reasonCode: "crawl_failed",
+        reason: "Crawl failed."
+      })),
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 0,
+        filteredSummary: {
+          total: candidates.length,
+          byReason: { crawl_failed: candidates.length }
+        }
+      }
+    })
+  });
+
+  const response = await pipeline({ query: "mcp runtime", n: 2 });
+
+  assert.equal(response.status, "empty");
+  assert.equal(response.count, 0);
+  assert.equal(response.meta.counts.crawlAttempted, 2);
+  assert.equal(response.meta.counts.crawlFailed, 2);
+  assert.equal(response.meta.counts.crawlRetried, 2);
+  assert.equal(response.meta.counts.cleanupFiltered, 2);
+});
+
 function config(): RuntimeConfig {
   return {
     host: "127.0.0.1",
@@ -321,6 +486,20 @@ function candidates(): SearchCandidate[] {
   ];
 }
 
+function fallbackCandidates(): SearchCandidate[] {
+  return [
+    ...candidates(),
+    {
+      candidateId: "result-4",
+      title: "Raw unselected result",
+      url: "https://example.com/raw",
+      snippet: "Should not be crawled.",
+      source: { upstream: "searxng", engine: "duckduckgo", score: 0.05 },
+      position: 4
+    }
+  ];
+}
+
 function reranked() {
   const selected = [
     {
@@ -358,6 +537,56 @@ function reranked() {
           candidateId: "result-3",
           reasonCode: "search_artifact" as const,
           reason: "Search-result artifact."
+        }
+      ]
+    }
+  };
+}
+
+function fallbackReranked() {
+  const selected = [
+    {
+      candidateId: "result-2",
+      rank: 1,
+      score: 0.95,
+      reason: "Initially promising.",
+      evidence: ["initial"]
+    },
+    {
+      candidateId: "result-1",
+      rank: 2,
+      score: 0.75,
+      reason: "Useful supporting evidence.",
+      evidence: ["supporting"]
+    },
+    {
+      candidateId: "result-3",
+      rank: 3,
+      score: 0.65,
+      reason: "Fallback official evidence.",
+      evidence: ["official"]
+    }
+  ];
+
+  return {
+    selected,
+    rejected: [
+      {
+        candidateId: "result-4",
+        reasonCode: "irrelevant" as const,
+        reason: "Not useful."
+      }
+    ],
+    metadata: {
+      status: "ranked" as const,
+      model: "gpt-5.4-mini-test",
+      candidateCount: 4,
+      selected,
+      rejected: [
+        {
+          candidateId: "result-4",
+          reasonCode: "irrelevant" as const,
+          reason: "Not useful."
         }
       ]
     }
