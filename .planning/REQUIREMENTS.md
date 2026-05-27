@@ -42,14 +42,14 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **CRAWL-01**: Server passes only reranked top candidates to crawl4ai.
 - [x] **CRAWL-02**: Server captures successful crawl output, failed crawl status, URL, HTTP metadata where available, and extraction timing.
 - [x] **CRAWL-03**: Server applies crawl timeouts and bounded concurrency.
-- [ ] **CRAWL-04**: Server returns partial results when some crawls fail but enough usable results remain.
+- [x] **CRAWL-04**: Server returns partial results when some crawls fail but enough usable results remain.
 
 ### Noise Reduction
 
-- [ ] **NOISE-01**: Server removes duplicate, irrelevant, unsafe, boilerplate-heavy, or low-information results before final response.
-- [ ] **NOISE-02**: Server uses a configurable OpenAI GPT-5.4 mini-class model for noise-removal decisions.
-- [ ] **NOISE-03**: Server preserves citations and source URLs for retained content.
-- [ ] **NOISE-04**: Server reports which results were filtered and why in debug metadata when enabled.
+- [x] **NOISE-01**: Server removes duplicate, irrelevant, unsafe, boilerplate-heavy, or low-information results before final response.
+- [x] **NOISE-02**: Server uses a configurable OpenAI GPT-5.4 mini-class model for noise-removal decisions.
+- [x] **NOISE-03**: Server preserves citations and source URLs for retained content.
+- [x] **NOISE-04**: Server reports which results were filtered and why in debug metadata when enabled.
 
 ### Progress
 
@@ -127,11 +127,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CRAWL-01 | Phase 3 | Complete |
 | CRAWL-02 | Phase 3 | Complete |
 | CRAWL-03 | Phase 3 | Complete |
-| CRAWL-04 | Phase 3 | Pending |
-| NOISE-01 | Phase 3 | Pending |
-| NOISE-02 | Phase 3 | Pending |
-| NOISE-03 | Phase 3 | Pending |
-| NOISE-04 | Phase 3 | Pending |
+| CRAWL-04 | Phase 3 | Complete |
+| NOISE-01 | Phase 3 | Complete |
+| NOISE-02 | Phase 3 | Complete |
+| NOISE-03 | Phase 3 | Complete |
+| NOISE-04 | Phase 3 | Complete |
 | PROG-01 | Phase 1 | Complete |
 | PROG-02 | Phase 4 | Pending |
 | PROG-03 | Phase 4 | Pending |

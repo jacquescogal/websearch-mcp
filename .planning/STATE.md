@@ -4,12 +4,12 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 03
 status: executing
-last_updated: "2026-05-27T15:45:06.240Z"
+last_updated: "2026-05-27T15:54:12.933Z"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 7
   percent: 50
 ---
 
@@ -43,7 +43,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 |-------|--------|----------|
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
-| Phase 3: Crawl, Noise Reduction, and Result Assembly | In Progress | 33% |
+| Phase 3: Crawl, Noise Reduction, and Result Assembly | In Progress | 66% |
 | Phase 4: MCP Contract, Resources, Observability, and Verification | Pending | 0% |
 
 ## Recent Activity
@@ -55,10 +55,11 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-27: Completed Phase 02 Plan 02 OpenAI structured reranking with selected/rejected metadata and selected-only crawl candidates.
 - 2026-05-27: Completed Phase 02 Plan 03 fixed one-hour local privacy rotation, pre-outbound rate limiting, SearXNG request-state integration, and privacy boundary documentation.
 - 2026-05-27: Completed Phase 03 Plan 01 crawl4ai service wiring, bounded post-rerank crawl execution, retry-once failure metadata, and crawl config validation.
+- 2026-05-27: Completed Phase 03 Plan 02 OpenAI cleanup structured outputs, clean evidence assembly, debug-only full text, and cleanup filter summaries.
 
 ## Next Action
 
-Execute Phase 03 Plan 02 cleanup/noise reduction and clean result assembly.
+Execute Phase 03 Plan 03 fallback/status hardening, documentation, and final verification.
 
 ## Decisions
 
@@ -79,3 +80,4 @@ Execute Phase 03 Plan 02 cleanup/noise reduction and clean result assembly.
 | Phase 02-safe-search-reranking-and-local-privacy-rotation P02 | 8min 18s | 3 tasks | 13 files |
 | Phase 02-safe-search-reranking-and-local-privacy-rotation P03 | 9min | 3 tasks | 13 files |
 | Phase 03 P01 | 20 min | 3 tasks | 13 files |
+| Phase 03 P02 | 9 min | 3 tasks | 13 files |
