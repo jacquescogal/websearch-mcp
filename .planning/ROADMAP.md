@@ -53,7 +53,7 @@ Plans:
 4. Ranking output includes enough score or rationale metadata to debug ordering.
 5. Local privacy rotation resets or varies session identifiers, cookies, user agent selection, cache state, and timing within configured safety limits.
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 **Wave 1**
 
@@ -65,7 +65,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 02-03-PLAN.md — Add fixed one-hour local privacy rotation for session, cookie, user-agent, cache, and timing state with clear failure behavior.
+- [x] 02-03-PLAN.md — Add fixed one-hour local privacy rotation for session, cookie, user-agent, cache, and timing state with clear failure behavior.
 
 **UI hint:** no
 

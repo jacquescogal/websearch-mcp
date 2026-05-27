@@ -2,29 +2,29 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 02
-status: executing
-last_updated: "2026-05-27T11:08:08.806Z"
+current_phase: 03
+status: planning
+last_updated: "2026-05-27T13:19:49.645Z"
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
-  completed_plans: 4
-  percent: 25
+  completed_plans: 5
+  percent: 50
 ---
 
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
-**Current phase:** 02
-**Status:** Executing Phase 02
+**Current phase:** 03
+**Status:** Phase 02 complete; ready for Phase 03 planning
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-27)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Phase 02 — Safe Search, Reranking, and Local Privacy Rotation
+**Current focus:** Phase 03 — Crawl, Noise Reduction, and Result Assembly
 
 ## Workflow Preferences
 
@@ -42,7 +42,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 | Phase | Status | Progress |
 |-------|--------|----------|
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
-| Phase 2: Safe Search, Reranking, and Local Privacy Rotation | In Progress | 67% |
+| Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
 | Phase 3: Crawl, Noise Reduction, and Result Assembly | Pending | 0% |
 | Phase 4: MCP Contract, Resources, Observability, and Verification | Pending | 0% |
 
@@ -53,10 +53,11 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-27: Completed Phase 01 Plan 01 MCP runtime foundation with `/healthz`, `/mcp`, deterministic `search`, tests, and smoke verification.
 - 2026-05-27: Completed Phase 01 Plan 02 Docker runtime foundation with Docker Compose, `.env.example`, README, and Dockerized health/smoke verification.
 - 2026-05-27: Completed Phase 02 Plan 02 OpenAI structured reranking with selected/rejected metadata and selected-only crawl candidates.
+- 2026-05-27: Completed Phase 02 Plan 03 fixed one-hour local privacy rotation, pre-outbound rate limiting, SearXNG request-state integration, and privacy boundary documentation.
 
 ## Next Action
 
-Execute Phase 02 Plan 03 for fixed one-hour local privacy rotation.
+Plan Phase 03 crawl, noise reduction, and result assembly work.
 
 ## Decisions
 
@@ -66,6 +67,8 @@ Execute Phase 02 Plan 03 for fixed one-hour local privacy rotation.
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Runtime reranking requires both OPENAI_API_KEY and WEBSEARCH_OPENAI_RERANK_MODEL at the rerank boundary rather than falling back to original SearXNG order. — Preserves D-05/D-06 while allowing non-rerank setup and tests to construct config.
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Developer rerank instructions preserve safesearch=2, forbid invented candidate IDs, and avoid proxy/evasion/bypass framing. — Mitigates prompt/output tampering and safety-boundary threats.
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Search responses expose full selected/rejected reranking metadata while crawlCandidates are capped to requested n and selected IDs only. — Supports ranking debugging and Phase 3 crawl bounds.
+- [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Kept rotation interval as non-configurable ROTATION_INTERVAL_MS = 60 * 60 * 1000 per D-07. — Prevents env or client drift from the fixed one-hour privacy rotation contract.
+- [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Enforced local rate-limit budget before outbound SearXNG fetch and reranking. — Preserves PRIV-04 and keeps expensive/outbound work bounded.
 
 ## Performance Metrics
 
@@ -73,3 +76,4 @@ Execute Phase 02 Plan 03 for fixed one-hour local privacy rotation.
 |-------|------|----------|-------|
 | Phase 02-safe-search-reranking-and-local-privacy-rotation P01 | 7min 22s | 3 tasks | 11 files |
 | Phase 02-safe-search-reranking-and-local-privacy-rotation P02 | 8min 18s | 3 tasks | 13 files |
+| Phase 02-safe-search-reranking-and-local-privacy-rotation P03 | 9min | 3 tasks | 13 files |

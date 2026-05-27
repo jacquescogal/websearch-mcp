@@ -60,10 +60,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Privacy and Safety
 
-- [ ] **PRIV-01**: Server supports local rotation of SearXNG and crawler session identifiers.
-- [ ] **PRIV-02**: Server supports local rotation or reset of cookies, user agents, cache state, and request timing within safe operational bounds.
+- [x] **PRIV-01**: Server supports local rotation of SearXNG and crawler session identifiers.
+- [x] **PRIV-02**: Server supports local rotation or reset of cookies, user agents, cache state, and request timing within safe operational bounds.
 - [ ] **PRIV-03**: Server documents that it is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions.
-- [ ] **PRIV-04**: Server respects configured rate limits and fails clearly when privacy rotation cannot complete.
+- [x] **PRIV-04**: Server respects configured rate limits and fails clearly when privacy rotation cannot complete.
 
 ### Performance and Observability
 
@@ -136,10 +136,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PROG-02 | Phase 4 | Pending |
 | PROG-03 | Phase 4 | Pending |
 | PROG-04 | Phase 4 | Pending |
-| PRIV-01 | Phase 2 | Pending |
-| PRIV-02 | Phase 2 | Pending |
+| PRIV-01 | Phase 2 | Complete |
+| PRIV-02 | Phase 2 | Complete |
 | PRIV-03 | Phase 4 | Pending |
-| PRIV-04 | Phase 2 | Pending |
+| PRIV-04 | Phase 2 | Complete |
 | PERF-01 | Phase 3 | Pending |
 | PERF-02 | Phase 3 | Pending |
 | PERF-03 | Phase 4 | Pending |
