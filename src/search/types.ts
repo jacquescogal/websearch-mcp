@@ -75,3 +75,21 @@ export type SearchPipelineResponse = {
 };
 
 export type SearchPipeline = (input: SearchInput) => Promise<SearchPipelineResponse>;
+
+export type PrivacyRotationState = {
+  bucket: number;
+  generationId: string;
+  sessionId: string;
+  cookieJarId: string;
+  userAgentProfile: string;
+  cacheNamespace: string;
+  delayMs: number;
+};
+
+export type PrivacyRotationStore = {
+  current(now?: Date | number): PrivacyRotationState;
+};
+
+export type LocalRateLimiter = {
+  consume(now?: Date | number): void;
+};

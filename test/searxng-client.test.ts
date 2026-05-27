@@ -67,6 +67,54 @@ test("SearXNG client hard-forces JSON strict-safe search request parameters", as
   }
 });
 
+test("SearXNG client applies local privacy rotation headers while preserving strict safe search", async () => {
+  const received: Array<{
+    url: string | undefined;
+    userAgent: string | undefined;
+    session: string | undefined;
+    cookie: string | undefined;
+    cacheNamespace: string | undefined;
+  }> = [];
+  const server = await listen((_req, res) => {
+    received.push({
+      url: _req.url,
+      userAgent: _req.headers["user-agent"],
+      session: _req.headers["x-websearch-session"],
+      cookie: _req.headers.cookie,
+      cacheNamespace: _req.headers["x-websearch-cache-namespace"]
+    });
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ results: [] }));
+  });
+
+  try {
+    await searchSearxng(config(server.url), {
+      query: "mcp runtime",
+      limit: 5,
+      privacy: {
+        bucket: 494050,
+        generationId: "local-generation-test",
+        sessionId: "local-session-test",
+        cookieJarId: "local-cookie-jar-test",
+        userAgentProfile: "WebsearchMCP/1.0 LocalResearch",
+        cacheNamespace: "local-cache-test",
+        delayMs: 0
+      }
+    });
+
+    assert.equal(received.length, 1);
+    const url = new URL(received[0]?.url ?? "", server.url);
+    assert.equal(url.searchParams.get("safesearch"), "2");
+    assert.equal(received[0]?.userAgent, "WebsearchMCP/1.0 LocalResearch");
+    assert.equal(received[0]?.session, "local-session-test");
+    assert.match(received[0]?.cookie ?? "", /websearch_session=local-session-test/);
+    assert.match(received[0]?.cookie ?? "", /websearch_cookie_jar=local-cookie-jar-test/);
+    assert.equal(received[0]?.cacheNamespace, "local-cache-test");
+  } finally {
+    await server.close();
+  }
+});
+
 test("SearXNG client rejects non-OK responses", async () => {
   const server = await listen((_req, res) => {
     res.statusCode = 503;
@@ -132,7 +180,11 @@ function config(searxngUrl: string): RuntimeConfig {
     searchTimeoutMs: 10000,
     rerankCandidateLimit: 20,
     openaiTimeoutMs: 30000,
-    openaiMaxOutputTokens: 1200
+    openaiMaxOutputTokens: 1200,
+    privacyMaxDelayMs: 250,
+    privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch"],
+    searchRateLimitPerMinute: 60,
+    searchRateLimitBurst: 10
   };
 }
 
