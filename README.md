@@ -64,7 +64,21 @@ npm ci
 MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp
 ```
 
-The smoke client connects to `/mcp`, lists tools, calls `search`, checks structured output, and verifies that `SEARCH_START` progress was observed.
+The normal smoke client connects to `/mcp`, lists tools, calls `search`, checks `schemaVersion: "v1"` structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `rerank` and `cleanup` prompts.
+
+For the typed-error smoke path, start the server with an intentionally incomplete OpenAI rerank configuration, such as omitting `WEBSEARCH_OPENAI_RERANK_MODEL`, then run:
+
+```bash
+MCP_URL=http://127.0.0.1:3000/mcp WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true npm run smoke:mcp
+```
+
+or:
+
+```bash
+MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp:typed-error
+```
+
+That mode expects `search` to fail and verifies typed error data with `errorCode`, `stage`, `retryable`, and `safeMessage`.
 
 ## Search Tool Contract
 
