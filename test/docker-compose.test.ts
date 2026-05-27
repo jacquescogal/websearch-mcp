@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const compose = readFileSync(new URL("../docker-compose.yml", import.meta.url), "utf8");
+const envExample = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 
 test("Compose passes active Phase 2 runtime environment into the MCP server", () => {
   for (const variable of [
@@ -36,4 +38,31 @@ test("Compose wires active crawl4ai service and crawl environment", () => {
   }
 
   assert.match(compose, /WEBSEARCH_CRAWL4AI_URL: "\$\{WEBSEARCH_CRAWL4AI_URL:-http:\/\/crawl4ai:11235\}"/);
+});
+
+test("Compose passes active Phase 3 cleanup environment into the MCP server", () => {
+  for (const variable of [
+    "WEBSEARCH_OPENAI_NOISE_MODEL",
+    "WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS",
+    "WEBSEARCH_CLEAN_DEBUG_CONTENT_MAX_CHARS",
+    "WEBSEARCH_DEBUG_METADATA"
+  ]) {
+    assert.match(compose, new RegExp(`\\b${variable}:`), `${variable} should be passed through to mcp-server`);
+  }
+});
+
+test("Phase 3 docs expose clean search status and cleanup settings", () => {
+  for (const variable of [
+    "WEBSEARCH_OPENAI_NOISE_MODEL",
+    "WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS",
+    "WEBSEARCH_CLEAN_DEBUG_CONTENT_MAX_CHARS",
+    "WEBSEARCH_DEBUG_METADATA"
+  ]) {
+    assert.match(envExample, new RegExp(`^${variable}=`, "m"), `${variable} should be documented in .env.example`);
+    assert.match(readme, new RegExp(`\\b${variable}\\b`), `${variable} should be documented in README.md`);
+  }
+
+  assert.match(readme, /status.*complete.*partial.*empty/i);
+  assert.match(readme, /crawl4ai/i);
+  assert.match(readme, /not a proxy and does not bypass/i);
 });

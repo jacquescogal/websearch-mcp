@@ -88,6 +88,7 @@ export async function crawlWithCrawl4ai(
 
 export function classifyCrawlFailure(error: unknown): CrawlFailureReason {
   const message = error instanceof Error ? error.message : String(error);
+  const restrictedFilterPattern = /restricted|captcha|paywall|auth/i;
   if (/timed out|abort/i.test(message)) {
     return "timeout";
   }
@@ -97,7 +98,7 @@ export function classifyCrawlFailure(error: unknown): CrawlFailureReason {
   if (/JSON|response/i.test(message)) {
     return "invalid_response";
   }
-  if (/restricted|captcha|paywall|auth/i.test(message)) {
+  if (restrictedFilterPattern.test(message)) {
     return "restricted";
   }
   if (/network|fetch/i.test(message)) {

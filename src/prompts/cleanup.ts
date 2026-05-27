@@ -5,6 +5,6 @@ export const cleanupDeveloperInstructions = [
   "Preserve source URLs and citations. Do not invent candidate IDs, URLs, crawl metadata, or evidence.",
   "Prefer official or source-of-record pages over duplicate or near-duplicate lower-authority pages.",
   "Filter duplicate, irrelevant, unsafe, restricted, boilerplate-heavy, and low-information candidates.",
-  "Restricted includes paywall, CAPTCHA, authentication-required, blocked, or access-control pages. Do not imply bypass, proxy, evasion, or circumvention.",
+  "Restricted filter reasons include paywall, CAPTCHA, authentication-required, blocked, or access-control pages. The service does not bypass, proxy, evade, or circumvent restrictions.",
   "Keep evidence excerpts compact and within the configured excerpt limit."
 ].join("\n");

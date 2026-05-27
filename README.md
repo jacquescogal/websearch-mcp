@@ -1,8 +1,8 @@
 # Websearch MCP
 
-Local-first Streamable HTTP MCP service for web search workflows. Phase 2 provides a Dockerized runtime, SearXNG-backed strict-safe search, OpenAI structured reranking, selected crawl candidates for the next phase, and hourly local privacy rotation.
+Local-first Streamable HTTP MCP service for web search workflows. Phase 3 provides a Dockerized runtime, SearXNG-backed strict-safe search, crawl4ai page scraping, OpenAI structured reranking, model-based cleanup, and hourly local privacy rotation.
 
-The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. It is a local MCP server intended to return relevant web evidence through bounded, transparent request pipelines as later phases add crawl4ai and model-based cleanup.
+The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. It is a local MCP server intended to return relevant web evidence through bounded, transparent request pipelines.
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The main Compose service is named `mcp-server`. Host access is published to `127.0.0.1` by default, while other containers on the same Compose network can reach the service by its service name. Compose also starts the local `searxng` service used by the search pipeline.
+The main Compose service is named `mcp-server`. Host access is published to `127.0.0.1` by default, while other containers on the same Compose network can reach the service by its service name. Compose also starts the local `searxng` service used by search and the internal `crawl4ai` service used for page scraping.
 
 Check the non-MCP health endpoint:
 
@@ -80,7 +80,13 @@ When the MCP client requests progress for a tool call, the server emits `SEARCH_
 
 Runtime search requests always send SearXNG `format=json` and `safesearch=2`. JSON search output must stay enabled in the repo-owned `searxng/settings.yml` for the Compose stack.
 
-OpenAI reranking is part of the active Phase 2 path. Set `OPENAI_API_KEY` and `WEBSEARCH_OPENAI_RERANK_MODEL` before using real search; missing OpenAI config or model-call failures fail clearly and do not silently return original SearXNG order.
+OpenAI reranking and cleanup are part of the active Phase 3 path. Set `OPENAI_API_KEY`, `WEBSEARCH_OPENAI_RERANK_MODEL`, and `WEBSEARCH_OPENAI_NOISE_MODEL` before using real search; missing OpenAI config or model-call failures fail clearly and do not silently return original SearXNG order or uncleaned page content.
+
+The response `status` can be `complete`, `partial`, or `empty`. `complete` means the server returned the requested number of retained clean results. `partial` means at least one retained clean result was returned, but fewer than requested after crawl or cleanup filtering. `empty` means no clean result survived the bounded pipeline.
+
+Each result contains the original rank context, source URL, cleaned title, cleaned snippet, an evidence excerpt capped by `WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS`, and source attribution for the crawled page. Response metadata includes search counts, reranking decisions, crawl attempts and failures, cleanup retained and filtered summaries, fallback crawl counts, and optional debug metadata.
+
+The search pipeline first crawls up to the requested result count, then uses additional reranked candidates as fallbacks until it reaches `n`, exhausts selected candidates, or hits `WEBSEARCH_CRAWL_MAX_PAGES`. Pages that fail to crawl, violate crawl restrictions, or are filtered by cleanup are reported in metadata instead of being returned as clean evidence. Full cleaned debug content is disabled by default; enable `WEBSEARCH_DEBUG_METADATA=true` only for local troubleshooting.
 
 Configured local search rate limits are enforced before outbound SearXNG calls. `WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE` controls refill capacity and `WEBSEARCH_SEARCH_RATE_LIMIT_BURST` controls the in-process burst cap.
 
@@ -88,7 +94,7 @@ Privacy rotation is local-only hourly rotation of the generation ID, session ID,
 
 ## Environment
 
-Copy `.env.example` to `.env` before running Compose. Active Phase 2 variables are:
+Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables are:
 
 - `WEBSEARCH_BIND_HOST`
 - `WEBSEARCH_MCP_HOST`
@@ -100,22 +106,32 @@ Copy `.env.example` to `.env` before running Compose. Active Phase 2 variables a
 - `WEBSEARCH_SEARXNG_URL`
 - `WEBSEARCH_SEARCH_TIMEOUT_MS`
 - `WEBSEARCH_RERANK_CANDIDATES`
+- `WEBSEARCH_CRAWL4AI_URL`
+- `WEBSEARCH_CRAWL_TIMEOUT_MS`
+- `WEBSEARCH_CRAWL_CONCURRENCY`
+- `WEBSEARCH_CRAWL_MAX_PAGES`
 - `OPENAI_API_KEY`
 - `WEBSEARCH_OPENAI_RERANK_MODEL`
+- `WEBSEARCH_OPENAI_NOISE_MODEL`
 - `WEBSEARCH_OPENAI_TIMEOUT_MS`
 - `WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS`
+- `WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS`
+- `WEBSEARCH_CLEAN_DEBUG_CONTENT_MAX_CHARS`
+- `WEBSEARCH_DEBUG_METADATA`
 - `WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE`
 - `WEBSEARCH_SEARCH_RATE_LIMIT_BURST`
 - `WEBSEARCH_PRIVACY_MAX_DELAY_MS`
 - `WEBSEARCH_PRIVACY_USER_AGENTS`
 
-`.env.example` also documents future crawl4ai, OpenAI noise-reduction, request-timeout, and pipeline-concurrency settings. Those future values are not required for the active Phase 2 search and rerank path.
+`WEBSEARCH_CRAWL_MAX_PAGES` caps how many pages the pipeline can scrape for one search call, including fallback candidates. `WEBSEARCH_DEBUG_METADATA=false` keeps full cleaned page text out of normal responses.
+
+`.env.example` also reserves future `WEBSEARCH_OPENAI_CONCURRENCY`, `WEBSEARCH_REQUEST_TIMEOUT_MS`, and `WEBSEARCH_PIPELINE_CONCURRENCY` knobs. They are documented for continuity but are not part of the current active runtime contract.
 
 ## Current Scope
 
 The service intentionally has no stdio transport, stdio wrapper, or stdio bridge.
 
-The service also intentionally has no legacy SSE endpoint, crawl4ai page scraping, post-crawl noise reduction, final cleaned result assembly, database, browser UI, or authentication layer. Those concerns are reserved for later phases.
+The service also intentionally has no legacy SSE endpoint, direct URL crawl tool, database, browser UI, or authentication layer. Those concerns are reserved for later phases.
 
 ## Stop
 
