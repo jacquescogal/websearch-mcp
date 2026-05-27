@@ -478,17 +478,17 @@ export function validateRankingInvariants(
 1. **Exact reranker model ID**
    - What we know: Requirement says GPT-5.4 mini-class model IDs are configurable, and AI-SPEC says require `WEBSEARCH_OPENAI_RERANK_MODEL`. [CITED: AGENTS.md] [CITED: 02-AI-SPEC.md]
    - What's unclear: The exact deployed model ID cannot be verified without project OpenAI account/model access. [ASSUMED]
-   - Recommendation: Planner should require env var and not hard-code a model string. [CITED: 02-AI-SPEC.md]
+   - **RESOLVED:** Planner requires `WEBSEARCH_OPENAI_RERANK_MODEL` and forbids hard-coded model IDs; execution will not need account-level model discovery to proceed. [CITED: 02-AI-SPEC.md]
 
 2. **How much selected/rejected metadata to return by default**
    - What we know: User locked full selected/rejected metadata for debugging. [CITED: 02-CONTEXT.md]
    - What's unclear: Whether debug metadata is always returned or later gated by a debug flag. [CITED: 02-CONTEXT.md]
-   - Recommendation: For Phase 2, return it always in `meta.reranking` because D-03 says full metadata is needed. [CITED: 02-CONTEXT.md]
+   - **RESOLVED:** Phase 2 returns selected and rejected metadata always in `meta.reranking` because D-03 requires full debugging metadata. [CITED: 02-CONTEXT.md]
 
 3. **SearXNG settings file location in this repo**
    - What we know: Current repo has no SearXNG service or settings file; SearXNG docs expose `/etc/searxng` as a configuration volume. [VERIFIED: codebase grep] [CITED: https://docs.searxng.org/admin/installation-docker]
    - What's unclear: Whether the planner should place settings under `searxng/settings.yml`, `config/searxng/settings.yml`, or another path. [ASSUMED]
-   - Recommendation: Add a repo-owned `searxng/settings.yml` or `docker/searxng/settings.yml` mounted to `/etc/searxng/settings.yml`, matching project Docker conventions. [CITED: https://docs.searxng.org/admin/installation-docker]
+   - **RESOLVED:** Planner uses repo-owned `searxng/settings.yml` mounted through Docker Compose, matching the Phase 2 plan file ownership and Docker conventions. [CITED: https://docs.searxng.org/admin/installation-docker]
 
 ## Environment Availability
 
