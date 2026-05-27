@@ -9,7 +9,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### MCP Interface
 
-- [ ] **MCP-01**: MCP client can call a search tool with a query and optional result count.
+- [x] **MCP-01**: MCP client can call a search tool with a query and optional result count.
 - [ ] **MCP-02**: MCP client can receive structured search results with title, URL, snippet, cleaned content, ranking metadata, and crawl status.
 - [ ] **MCP-03**: MCP client can read an MCP resource that documents progress token enums, meanings, and expected ordering.
 - [ ] **MCP-04**: MCP client can read prompt template resources for reranking and noise reduction.
@@ -18,9 +18,9 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Local Runtime
 
 - [ ] **RUN-01**: Developer can start the MCP server and required local services with Docker Compose.
-- [ ] **RUN-02**: Developer can configure SearXNG URL, crawl settings, OpenAI model IDs, API keys, result limits, timeouts, and concurrency through environment variables.
-- [ ] **RUN-03**: Developer can run the server locally without a hosted SaaS dependency beyond configured upstream APIs.
-- [ ] **RUN-04**: Developer can connect Codex or another local MCP client to the running server using documented configuration.
+- [x] **RUN-02**: Developer can configure SearXNG URL, crawl settings, OpenAI model IDs, API keys, result limits, timeouts, and concurrency through environment variables.
+- [x] **RUN-03**: Developer can run the server locally without a hosted SaaS dependency beyond configured upstream APIs.
+- [x] **RUN-04**: Developer can connect Codex or another local MCP client to the running server using documented configuration.
 
 ### Search
 
@@ -53,7 +53,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Progress
 
-- [ ] **PROG-01**: Server emits a `SEARCH_START` progress token before querying SearXNG.
+- [x] **PROG-01**: Server emits a `SEARCH_START` progress token before querying SearXNG.
 - [ ] **PROG-02**: Server emits progress tokens for search completion, reranking, crawling, noise reduction, final completion, and failures.
 - [ ] **PROG-03**: Progress tokens use a stable enum suitable for MCP clients that stream status to UI layers through SSE or equivalent mechanisms.
 - [ ] **PROG-04**: Progress payloads include enough context for clients to display current stage, item counts, and failures without parsing freeform text.
@@ -106,15 +106,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MCP-01 | Phase 1 | Pending |
+| MCP-01 | Phase 1 | Complete |
 | MCP-02 | Phase 4 | Pending |
 | MCP-03 | Phase 4 | Pending |
 | MCP-04 | Phase 4 | Pending |
 | MCP-05 | Phase 4 | Pending |
 | RUN-01 | Phase 1 | Pending |
-| RUN-02 | Phase 1 | Pending |
-| RUN-03 | Phase 1 | Pending |
-| RUN-04 | Phase 1 | Pending |
+| RUN-02 | Phase 1 | Complete |
+| RUN-03 | Phase 1 | Complete |
+| RUN-04 | Phase 1 | Complete |
 | SRCH-01 | Phase 2 | Pending |
 | SRCH-02 | Phase 2 | Pending |
 | SRCH-03 | Phase 2 | Pending |
@@ -132,7 +132,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NOISE-02 | Phase 3 | Pending |
 | NOISE-03 | Phase 3 | Pending |
 | NOISE-04 | Phase 3 | Pending |
-| PROG-01 | Phase 1 | Pending |
+| PROG-01 | Phase 1 | Complete |
 | PROG-02 | Phase 4 | Pending |
 | PROG-03 | Phase 4 | Pending |
 | PROG-04 | Phase 4 | Pending |

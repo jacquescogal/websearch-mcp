@@ -26,11 +26,11 @@ The roadmap builds a usable local MCP server in four phases. Each phase keeps th
 4. The server emits `SEARCH_START` before processing the stubbed request.
 5. Local development commands and environment variables are documented well enough to run from a clean checkout.
 
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Create the Node/TypeScript MCP runtime, `/healthz`, `/mcp`, deterministic search tool, tests, and SDK smoke client.
+- [x] 01-01-PLAN.md — Create the Node/TypeScript MCP runtime, `/healthz`, `/mcp`, deterministic search tool, tests, and SDK smoke client.
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
