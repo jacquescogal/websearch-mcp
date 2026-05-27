@@ -11,7 +11,10 @@ const config: RuntimeConfig = {
   defaultResults: 5,
   maxResults: 20,
   allowedHosts: ["127.0.0.1", "localhost", "mcp-server", "websearch-mcp"],
-  allowedOrigins: ["http://127.0.0.1", "http://localhost"]
+  allowedOrigins: ["http://127.0.0.1", "http://localhost"],
+  searxngUrl: "http://searxng:8080",
+  searchTimeoutMs: 10000,
+  rerankCandidateLimit: 20
 };
 
 test("GET /healthz returns service health", async () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { test } from "node:test";
 
 import type { RuntimeConfig } from "../src/config.js";
@@ -134,9 +134,9 @@ function config(searxngUrl: string): RuntimeConfig {
   };
 }
 
-async function listen(
-  handler: Parameters<typeof createServer>[0]
-): Promise<{ url: string; close: () => Promise<void> }> {
+type RequestListener = (req: IncomingMessage, res: ServerResponse) => void;
+
+async function listen(handler: RequestListener): Promise<{ url: string; close: () => Promise<void> }> {
   const server: Server = createServer(handler);
   server.listen(0, "127.0.0.1");
 

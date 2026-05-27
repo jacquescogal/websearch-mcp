@@ -2,32 +2,12 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { RuntimeConfig } from "../../config.js";
+import { createSearchPipeline } from "../../search/pipeline.js";
+import type { SearchInput, SearchPipeline } from "../../search/types.js";
 import { notifySearchStart } from "../progress.js";
 
 export { notifySearchStart } from "../progress.js";
-
-export type SearchInput = {
-  query: string;
-  n: number;
-};
-
-export type SearchResult = {
-  rank: number;
-  title: string;
-  url: string;
-  snippet: string;
-  source: "deterministic-stub";
-};
-
-export type SearchResponse = {
-  query: string;
-  count: number;
-  results: SearchResult[];
-  meta: {
-    upstream: "none";
-    mode: "deterministic";
-  };
-};
+export type { SearchInput } from "../../search/types.js";
 
 export function createSearchInputSchema(config: {
   defaultResults: number;
@@ -44,21 +24,11 @@ export function createSearchInputSchema(config: {
   });
 }
 
-export function buildSearchResponse(input: SearchInput): SearchResponse {
-  return {
-    query: input.query,
-    count: input.n,
-    results: Array.from({ length: input.n }, (_, index) =>
-      buildDeterministicResult(input.query, index + 1)
-    ),
-    meta: {
-      upstream: "none",
-      mode: "deterministic"
-    }
-  };
-}
-
-export function registerSearchTool(server: McpServer, config: RuntimeConfig): void {
+export function registerSearchTool(
+  server: McpServer,
+  config: RuntimeConfig,
+  pipeline: SearchPipeline = createSearchPipeline(config)
+): void {
   const inputSchema = createSearchInputSchema({
     defaultResults: config.defaultResults,
     maxResults: config.maxResults
@@ -68,12 +38,12 @@ export function registerSearchTool(server: McpServer, config: RuntimeConfig): vo
     "search",
     {
       title: "Search",
-      description: "Return deterministic local search results for MCP runtime verification.",
+      description: "Search the web through the configured local SearXNG service.",
       inputSchema
     },
     async (input, extra) => {
       await notifySearchStart(extra);
-      const response = buildSearchResponse(input);
+      const response = await pipeline(input);
 
       return {
         content: [
@@ -86,21 +56,4 @@ export function registerSearchTool(server: McpServer, config: RuntimeConfig): vo
       };
     }
   );
-}
-
-function buildDeterministicResult(query: string, rank: number): SearchResult {
-  return {
-    rank,
-    title: `Deterministic result ${rank} for ${query}`,
-    url: `https://example.local/search/${slugify(query)}/${rank}`,
-    snippet: `Deterministic local result ${rank} for "${query}".`,
-    source: "deterministic-stub"
-  };
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }
