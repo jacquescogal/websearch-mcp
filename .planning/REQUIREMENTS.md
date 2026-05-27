@@ -11,8 +11,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **MCP-01**: MCP client can call a search tool with a query and optional result count.
 - [x] **MCP-02**: MCP client can receive structured search results with title, URL, snippet, cleaned content, ranking metadata, and crawl status.
-- [ ] **MCP-03**: MCP client can read an MCP resource that documents progress token enums, meanings, and expected ordering.
-- [ ] **MCP-04**: MCP client can read prompt template resources for reranking and noise reduction.
+- [x] **MCP-03**: MCP client can read an MCP resource that documents progress token enums, meanings, and expected ordering.
+- [x] **MCP-04**: MCP client can read prompt template resources for reranking and noise reduction.
 - [x] **MCP-05**: MCP client receives typed errors when search, ranking, crawling, or cleanup fails.
 
 ### Local Runtime
@@ -62,7 +62,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **PRIV-01**: Server supports local rotation of SearXNG and crawler session identifiers.
 - [x] **PRIV-02**: Server supports local rotation or reset of cookies, user agents, cache state, and request timing within safe operational bounds.
-- [ ] **PRIV-03**: Server documents that it is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions.
+- [x] **PRIV-03**: Server documents that it is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions.
 - [x] **PRIV-04**: Server respects configured rate limits and fails clearly when privacy rotation cannot complete.
 
 ### Performance and Observability
@@ -108,8 +108,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | MCP-01 | Phase 1 | Complete |
 | MCP-02 | Phase 4 | Complete |
-| MCP-03 | Phase 4 | Pending |
-| MCP-04 | Phase 4 | Pending |
+| MCP-03 | Phase 4 | Complete |
+| MCP-04 | Phase 4 | Complete |
 | MCP-05 | Phase 4 | Complete |
 | RUN-01 | Phase 1 | Complete |
 | RUN-02 | Phase 1 | Complete |
@@ -138,7 +138,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PROG-04 | Phase 4 | Complete |
 | PRIV-01 | Phase 2 | Complete |
 | PRIV-02 | Phase 2 | Complete |
-| PRIV-03 | Phase 4 | Pending |
+| PRIV-03 | Phase 4 | Complete |
 | PRIV-04 | Phase 2 | Complete |
 | PERF-01 | Phase 3 | Complete |
 | PERF-02 | Phase 3 | Complete |
