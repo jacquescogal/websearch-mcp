@@ -19,6 +19,7 @@ The roadmap builds a usable local MCP server in four phases. Each phase keeps th
 **Requirements:** MCP-01, RUN-01, RUN-02, RUN-03, RUN-04, PROG-01
 
 **Success Criteria**:
+
 1. Docker Compose starts the MCP server and any required local service placeholders with documented environment configuration.
 2. Codex or another local MCP client can connect to the server using documented MCP configuration.
 3. The server exposes a search tool that validates query and `n` inputs and returns a deterministic stub response.
@@ -26,9 +27,13 @@ The roadmap builds a usable local MCP server in four phases. Each phase keeps th
 5. Local development commands and environment variables are documented well enough to run from a clean checkout.
 
 **Plans:** 2 plans
-
 Plans:
+**Wave 1**
+
 - [ ] 01-01-PLAN.md — Create the Node/TypeScript MCP runtime, `/healthz`, `/mcp`, deterministic search tool, tests, and SDK smoke client.
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 01-02-PLAN.md — Add Docker Compose runtime, env example, README, and Dockerized health/smoke verification.
 
 **UI hint:** no
@@ -41,6 +46,7 @@ Plans:
 **Requirements:** SRCH-01, SRCH-02, SRCH-03, SRCH-04, SRCH-05, RANK-01, RANK-02, RANK-03, RANK-04, PRIV-01, PRIV-02, PRIV-04
 
 **Success Criteria**:
+
 1. Search requests call SearXNG with `safesearch=2` enforced by default.
 2. `n` defaults to 5 and cannot exceed the configured maximum of 20.
 3. Raw SearXNG results are reranked by the configured OpenAI model before crawl candidates are selected.
@@ -57,6 +63,7 @@ Plans:
 **Requirements:** CRAWL-01, CRAWL-02, CRAWL-03, CRAWL-04, NOISE-01, NOISE-02, NOISE-03, NOISE-04, PERF-01, PERF-02
 
 **Success Criteria**:
+
 1. crawl4ai receives only reranked top candidates rather than the full search result set.
 2. Crawl execution uses bounded concurrency and configured timeouts.
 3. Failed crawls are represented in result metadata without failing the whole request when usable results remain.
@@ -73,6 +80,7 @@ Plans:
 **Requirements:** MCP-02, MCP-03, MCP-04, MCP-05, PROG-02, PROG-03, PROG-04, PRIV-03, PERF-03, PERF-04
 
 **Success Criteria**:
+
 1. The search tool returns the final structured result schema expected by MCP clients.
 2. A resource documents all progress enums, their meanings, payload fields, and expected lifecycle order.
 3. Prompt template resources expose reranking and noise-reduction prompts or templates for inspection.
@@ -91,6 +99,7 @@ Plans:
 | Phase 4 | MCP-02, MCP-03, MCP-04, MCP-05, PROG-02, PROG-03, PROG-04, PRIV-03, PERF-03, PERF-04 | 10 |
 
 **Coverage:**
+
 - v1 requirements: 38 total
 - Mapped to phases: 38
 - Unmapped: 0
