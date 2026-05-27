@@ -53,7 +53,7 @@ Plans:
 4. Ranking output includes enough score or rationale metadata to debug ordering.
 5. Local privacy rotation resets or varies session identifiers, cookies, user agent selection, cache state, and timing within configured safety limits.
 
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 Plans:
 **Wave 1**
 
@@ -61,7 +61,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02-02-PLAN.md — Add OpenAI Responses API structured reranking, full selected/rejected metadata, and selected-only crawl candidates.
+- [x] 02-02-PLAN.md — Add OpenAI Responses API structured reranking, full selected/rejected metadata, and selected-only crawl candidates.
 
 **Wave 3** *(blocked on Wave 2 completion)*
 

@@ -32,10 +32,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Ranking
 
-- [ ] **RANK-01**: Server reranks raw SearXNG results before any page scraping occurs.
-- [ ] **RANK-02**: Server uses a configurable OpenAI GPT-5.4 mini-class model for reranking decisions.
-- [ ] **RANK-03**: Server returns ranking rationale or score metadata sufficient for debugging result order.
-- [ ] **RANK-04**: Server avoids crawling results that fall outside the reranked top candidate set.
+- [x] **RANK-01**: Server reranks raw SearXNG results before any page scraping occurs.
+- [x] **RANK-02**: Server uses a configurable OpenAI GPT-5.4 mini-class model for reranking decisions.
+- [x] **RANK-03**: Server returns ranking rationale or score metadata sufficient for debugging result order.
+- [x] **RANK-04**: Server avoids crawling results that fall outside the reranked top candidate set.
 
 ### Crawling
 
@@ -120,10 +120,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SRCH-03 | Phase 2 | Complete |
 | SRCH-04 | Phase 2 | Complete |
 | SRCH-05 | Phase 2 | Complete |
-| RANK-01 | Phase 2 | Pending |
-| RANK-02 | Phase 2 | Pending |
-| RANK-03 | Phase 2 | Pending |
-| RANK-04 | Phase 2 | Pending |
+| RANK-01 | Phase 2 | Complete |
+| RANK-02 | Phase 2 | Complete |
+| RANK-03 | Phase 2 | Complete |
+| RANK-04 | Phase 2 | Complete |
 | CRAWL-01 | Phase 3 | Pending |
 | CRAWL-02 | Phase 3 | Pending |
 | CRAWL-03 | Phase 3 | Pending |
