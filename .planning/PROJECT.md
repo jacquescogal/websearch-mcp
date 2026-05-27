@@ -14,7 +14,9 @@ Return the most relevant, low-noise web evidence to MCP clients with transparent
 
 ### Validated
 
-(None yet - ship to validate)
+- [x] Phase 1 validated a Docker-launched Streamable HTTP MCP runtime with `/healthz`, `/mcp`, a deterministic `search` tool, `SEARCH_START` progress, clean-checkout smoke verification, and no external service dependency.
+- [x] Phase 1 validated the v1 result-count contract for the local stub path: default `n=5`, configurable `WEBSEARCH_MAX_RESULTS`, and hard cap of 20.
+- [x] Phase 1 validated local runtime documentation for host clients and Compose-network clients without Codex-specific server assumptions.
 
 ### Active
 
@@ -78,13 +80,13 @@ The user clarified privacy rotation as local rotation for v1. This means rotatin
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Build an MCP server rather than a standalone CLI or web app | The core consumer is Codex and other local MCP clients | - Pending |
-| Use Docker for local launch | Local projects need a repeatable, isolated stack | - Pending |
+| Use Docker for local launch | Local projects need a repeatable, isolated stack | Phase 1 validated Docker Compose startup, localhost binding, health check, and MCP smoke verification |
 | Use SearXNG for search | User explicitly selected SearXNG and it supports configurable engines and safe-search behavior | - Pending |
 | Enforce `safesearch=2` | User explicitly required strict safe search for search queries | - Pending |
 | Use crawl4ai for scraping | User explicitly selected crawl4ai for website scraping | - Pending |
 | Rerank before crawling | Crawling is expensive; ranking first keeps the crawl set small and relevant | - Pending |
 | Run noise reduction after crawling | Search result snippets are insufficient for final cleanup; cleaned page content is the right input | - Pending |
-| Default `n=5`, max `n=20` | Keeps local development fast and protects model/crawl budget while allowing client control | - Pending |
+| Default `n=5`, max `n=20` | Keeps local development fast and protects model/crawl budget while allowing client control | Phase 1 validated default `n=5`, configurable max, and hard cap of 20 in the deterministic stub |
 | Expose progress enum documentation as an MCP resource | Clients need a stable contract for UI progress and SSE mapping | - Pending |
 | Scope privacy rotation to local identifiers for v1 | Reduces result personalization without building proxy or abuse-oriented infrastructure | - Pending |
 | Keep prompt templates exposed as resources where useful | MCP clients and developers benefit from inspectable prompts and override points | - Pending |
@@ -92,6 +94,10 @@ The user clarified privacy rotation as local rotation for v1. This means rotatin
 ## Evolution
 
 This document evolves at phase transitions and milestone boundaries.
+
+## Current State
+
+Phase 1 is complete. The repository now has a Node.js 24 TypeScript MCP service that runs locally and through Docker Compose. It exposes Streamable HTTP at `/mcp`, a non-MCP health endpoint at `/healthz`, and a deterministic `search` tool that validates `query` and optional `n`, emits `SEARCH_START` when progress is requested, and avoids real SearXNG, crawl4ai, and OpenAI calls until later phases.
 
 **After each phase transition** (via `$gsd-transition`):
 1. Requirements invalidated? Move to Out of Scope with reason.
@@ -107,4 +113,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state.
 
 ---
-*Last updated: 2026-05-27 after initialization*
+*Last updated: 2026-05-27 after Phase 1 completion*
