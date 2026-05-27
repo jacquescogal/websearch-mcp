@@ -13,7 +13,7 @@ The roadmap builds a usable local MCP server in four phases. Each phase keeps th
 
 ### Phase 1: MCP Runtime Foundation
 
-**Goal:** A local developer can start the Docker stack, connect an MCP client, call a stubbed search tool, and receive structured progress.
+**Goal:** As a local developer, I want to start the Docker stack, connect an MCP client, call a stubbed search tool, and receive structured progress, so that I can prove the local MCP runtime foundation works.
 **Mode:** mvp
 
 **Requirements:** MCP-01, RUN-01, RUN-02, RUN-03, RUN-04, PROG-01
