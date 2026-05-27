@@ -114,9 +114,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   };
 }
 
-function parseIntegerEnv(value: string | undefined, name: string, fallback: number): number {
+function parseIntegerEnv(value: string | undefined, name: string, defaultValue: number): number {
   if (value === undefined || value.trim() === "") {
-    return fallback;
+    return defaultValue;
   }
 
   const parsed = Number(value);
@@ -127,9 +127,9 @@ function parseIntegerEnv(value: string | undefined, name: string, fallback: numb
   return parsed;
 }
 
-function parseCsvEnv(value: string | undefined, fallback: string[]): string[] {
+function parseCsvEnv(value: string | undefined, defaultValue: string[]): string[] {
   if (value === undefined || value.trim() === "") {
-    return fallback;
+    return defaultValue;
   }
 
   return value
@@ -143,8 +143,8 @@ function parseOptionalStringEnv(value: string | undefined): string | undefined {
   return parsed && parsed.length > 0 ? parsed : undefined;
 }
 
-function parseUrlEnv(value: string | undefined, name: string, fallback: string): string {
-  const raw = value?.trim() || fallback;
+function parseUrlEnv(value: string | undefined, name: string, defaultValue: string): string {
+  const raw = value?.trim() || defaultValue;
 
   try {
     const url = new URL(raw);

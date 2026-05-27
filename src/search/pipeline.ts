@@ -1,41 +1,110 @@
 import type { RuntimeConfig } from "../config.js";
+import { rerankCandidates, type RerankResult } from "./reranker.js";
 import { searchSearxng } from "./searxng-client.js";
-import type { SearchCandidate, SearchInput, SearchPipeline, SearchPipelineResponse } from "./types.js";
+import type {
+  CrawlCandidate,
+  RerankedCandidate,
+  SearchCandidate,
+  SearchInput,
+  SearchPipeline,
+  SearchPipelineResponse
+} from "./types.js";
 
-export function createSearchPipeline(config: RuntimeConfig): SearchPipeline {
+type SearchExecutor = typeof searchSearxng;
+type RerankExecutor = (input: {
+  query: string;
+  candidates: SearchCandidate[];
+  config: RuntimeConfig;
+}) => Promise<RerankResult>;
+
+export type SearchPipelineDependencies = {
+  searchSearxng?: SearchExecutor;
+  rerankCandidates?: RerankExecutor;
+};
+
+export function createSearchPipeline(
+  config: RuntimeConfig,
+  dependencies: SearchPipelineDependencies = {}
+): SearchPipeline {
+  const runSearch = dependencies.searchSearxng ?? searchSearxng;
+  const runRerank = dependencies.rerankCandidates ?? rerankCandidates;
+
   return async (input) => {
     const candidateLimit = Math.max(input.n, config.maxResults);
     const cappedLimit = Math.min(candidateLimit, config.rerankCandidateLimit);
-    const candidates = await searchSearxng(config, {
+    const candidates = await runSearch(config, {
       query: input.query,
       limit: cappedLimit
     });
-    const results = candidates.slice(0, input.n).map(toPipelineResult);
+    const reranked = await runRerank({
+      query: input.query,
+      candidates,
+      config
+    });
+    const candidatesById = new Map(candidates.map((candidate) => [candidate.candidateId, candidate]));
+    const selected = reranked.selected
+      .slice()
+      .sort((left, right) => left.rank - right.rank)
+      .slice(0, input.n);
+    const results = selected.map((ranking) => toPipelineResult(ranking, candidatesById));
+    const crawlCandidates = selected.map((ranking) => toCrawlCandidate(ranking, candidatesById));
 
     return {
       query: input.query,
       count: results.length,
       results,
+      crawlCandidates,
       meta: {
         search: {
           upstream: "searxng",
           candidateCount: candidates.length,
           requestedCount: input.n
-        }
+        },
+        reranking: reranked.metadata
       }
     };
   };
 }
 
-function toPipelineResult(candidate: SearchCandidate, index: number): SearchPipelineResponse["results"][number] {
+function toPipelineResult(
+  ranking: RerankedCandidate,
+  candidatesById: Map<string, SearchCandidate>
+): SearchPipelineResponse["results"][number] {
+  const candidate = requireCandidate(candidatesById, ranking.candidateId);
+
   return {
-    rank: index + 1,
+    rank: ranking.rank,
     candidateId: candidate.candidateId,
     title: candidate.title,
     url: candidate.url,
     snippet: candidate.snippet,
-    source: "searxng"
+    source: "searxng",
+    score: ranking.score,
+    rankReason: ranking.reason
   };
+}
+
+function toCrawlCandidate(
+  ranking: RerankedCandidate,
+  candidatesById: Map<string, SearchCandidate>
+): CrawlCandidate {
+  const candidate = requireCandidate(candidatesById, ranking.candidateId);
+
+  return {
+    candidateId: candidate.candidateId,
+    url: candidate.url,
+    title: candidate.title,
+    rank: ranking.rank,
+    score: ranking.score
+  };
+}
+
+function requireCandidate(candidatesById: Map<string, SearchCandidate>, candidateId: string): SearchCandidate {
+  const candidate = candidatesById.get(candidateId);
+  if (!candidate) {
+    throw new Error(`Reranked candidate ${candidateId} was not found in SearXNG candidates`);
+  }
+  return candidate;
 }
 
 export type { SearchInput, SearchPipeline, SearchPipelineResponse };

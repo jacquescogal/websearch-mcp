@@ -9,7 +9,8 @@ import {
   notifySearchStart,
   registerSearchTool
 } from "../src/mcp/tools/search.js";
-import type { SearchInput, SearchPipeline, SearchPipelineResponse } from "../src/search/types.js";
+import { createSearchPipeline } from "../src/search/pipeline.js";
+import type { SearchCandidate, SearchInput, SearchPipeline, SearchPipelineResponse } from "../src/search/types.js";
 
 const schema = createSearchInputSchema({
   defaultResults: 5,
@@ -223,6 +224,109 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
   });
 });
 
+test("search pipeline reranks before selecting results and crawlCandidates", async () => {
+  const searchCalls: Array<{ query: string; limit: number }> = [];
+  const rerankCalls: Array<{ query: string; candidateIds: string[] }> = [];
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async (_config, options) => {
+      searchCalls.push(options);
+      return candidates();
+    },
+    rerankCandidates: async ({ query, candidates }) => {
+      rerankCalls.push({
+        query,
+        candidateIds: candidates.map((candidate) => candidate.candidateId)
+      });
+      return {
+        selected: [
+          {
+            candidateId: "result-2",
+            rank: 1,
+            score: 0.95,
+            reason: "Best direct evidence.",
+            evidence: ["direct evidence"]
+          },
+          {
+            candidateId: "result-1",
+            rank: 2,
+            score: 0.75,
+            reason: "Relevant supporting evidence.",
+            evidence: ["supporting evidence"]
+          }
+        ],
+        rejected: [
+          {
+            candidateId: "result-3",
+            reasonCode: "search_artifact",
+            reason: "Search-result artifact."
+          }
+        ],
+        metadata: {
+          status: "ranked",
+          model: "gpt-5.4-mini-test",
+          candidateCount: 3,
+          selected: [
+            {
+              candidateId: "result-2",
+              rank: 1,
+              score: 0.95,
+              reason: "Best direct evidence.",
+              evidence: ["direct evidence"]
+            },
+            {
+              candidateId: "result-1",
+              rank: 2,
+              score: 0.75,
+              reason: "Relevant supporting evidence.",
+              evidence: ["supporting evidence"]
+            }
+          ],
+          rejected: [
+            {
+              candidateId: "result-3",
+              reasonCode: "search_artifact",
+              reason: "Search-result artifact."
+            }
+          ]
+        }
+      };
+    }
+  });
+
+  const response = await pipeline({ query: "mcp runtime", n: 1 });
+
+  assert.deepEqual(searchCalls, [{ query: "mcp runtime", limit: 20 }]);
+  assert.deepEqual(rerankCalls, [
+    {
+      query: "mcp runtime",
+      candidateIds: ["result-1", "result-2", "result-3"]
+    }
+  ]);
+  assert.deepEqual(
+    response.results.map((result) => result.candidateId),
+    ["result-2"]
+  );
+  assert.equal(response.results[0]?.rankReason, "Best direct evidence.");
+  assert.deepEqual(
+    response.crawlCandidates.map((candidate) => candidate.candidateId),
+    ["result-2"]
+  );
+  assert.ok(!response.crawlCandidates.some((candidate) => candidate.candidateId === "result-3"));
+  assert.equal(response.meta.reranking.selected.length, 2);
+  assert.equal(response.meta.reranking.rejected[0]?.candidateId, "result-3");
+});
+
+test("search pipeline propagates rerank failures without original-order results", async () => {
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async () => candidates(),
+    rerankCandidates: async () => {
+      throw new Error("OpenAI rerank failed");
+    }
+  });
+
+  await assert.rejects(pipeline({ query: "mcp runtime", n: 2 }), /OpenAI rerank failed/);
+});
+
 test("emits SEARCH_START once when a progress token is present", async () => {
   const notifications: unknown[] = [];
 
@@ -245,6 +349,53 @@ test("emits SEARCH_START once when a progress token is present", async () => {
     }
   });
 });
+
+function config() {
+  return {
+    host: "127.0.0.1",
+    port: 0,
+    defaultResults: 5,
+    maxResults: 20,
+    allowedHosts: ["127.0.0.1"],
+    allowedOrigins: ["http://127.0.0.1"],
+    searxngUrl: "http://searxng:8080",
+    searchTimeoutMs: 10000,
+    rerankCandidateLimit: 20,
+    openaiApiKey: "test-key",
+    openaiRerankModel: "gpt-5.4-mini-test",
+    openaiTimeoutMs: 30000,
+    openaiMaxOutputTokens: 1200
+  };
+}
+
+function candidates(): SearchCandidate[] {
+  return [
+    {
+      candidateId: "result-1",
+      title: "MCP runtime",
+      url: "https://example.com/runtime",
+      snippet: "Local MCP runtime reference.",
+      source: { upstream: "searxng", engine: "duckduckgo", score: 1 },
+      position: 1
+    },
+    {
+      candidateId: "result-2",
+      title: "MCP server docs",
+      url: "https://example.com/server",
+      snippet: "MCP server runtime documentation.",
+      source: { upstream: "searxng", engine: "brave", score: 0.9 },
+      position: 2
+    },
+    {
+      candidateId: "result-3",
+      title: "Search results for MCP",
+      url: "https://example.com/search?q=mcp",
+      snippet: "A search result page.",
+      source: { upstream: "searxng", engine: "duckduckgo", score: 0.2 },
+      position: 3
+    }
+  ];
+}
 
 test("does not emit SEARCH_START when progress token is absent", async () => {
   const notifications: unknown[] = [];
