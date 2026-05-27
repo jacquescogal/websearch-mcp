@@ -59,6 +59,53 @@ export type CrawlCandidate = {
   score: number;
 };
 
+export type CrawlStatus = "success" | "failed";
+
+export type CrawlFailureReason =
+  | "timeout"
+  | "http_error"
+  | "invalid_response"
+  | "network_error"
+  | "restricted"
+  | "unknown";
+
+export type CrawledCandidate = {
+  candidateId: string;
+  url: string;
+  title: string;
+  status: CrawlStatus;
+  markdown?: string;
+  markdownWithCitations?: string;
+  referencesMarkdown?: string;
+  cleanedHtml?: string;
+  httpStatus?: number;
+  durationMs: number;
+  attempts: number;
+  failureReason?: CrawlFailureReason;
+  error?: string;
+};
+
+export type CrawlMetadataCandidate = {
+  candidateId: string;
+  url: string;
+  title: string;
+  status: CrawlStatus;
+  httpStatus?: number;
+  durationMs: number;
+  attempts: number;
+  failureReason?: CrawlFailureReason;
+  error?: string;
+};
+
+export type CrawlMetadata = {
+  attemptedCount: number;
+  succeededCount: number;
+  failedCount: number;
+  candidates: CrawlMetadataCandidate[];
+};
+
+export type CrawlCandidateExecutor = (candidate: CrawlCandidate) => Promise<CrawledCandidate>;
+
 export type SearchPipelineResponse = {
   query: string;
   count: number;
@@ -71,6 +118,7 @@ export type SearchPipelineResponse = {
       requestedCount: number;
     };
     reranking: RerankMetadata;
+    crawling: CrawlMetadata;
   };
 };
 

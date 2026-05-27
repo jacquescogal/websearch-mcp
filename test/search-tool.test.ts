@@ -220,6 +220,22 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
             reason: "Not about MCP runtime."
           }
         ]
+      },
+      crawling: {
+        attemptedCount: 1,
+        succeededCount: 1,
+        failedCount: 0,
+        candidates: [
+          {
+            candidateId: "result-1",
+            url: "https://example.com/mcp-runtime",
+            title: "MCP runtime",
+            status: "success",
+            httpStatus: 200,
+            durationMs: 5,
+            attempts: 1
+          }
+        ]
       }
     }
   };
@@ -379,7 +395,17 @@ test("search pipeline reranks before selecting results and crawlCandidates", asy
           ]
         }
       };
-    }
+    },
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}`,
+      httpStatus: 200,
+      durationMs: 1,
+      attempts: 1
+    })
   });
 
   const response = await pipeline({ query: "mcp runtime", n: 1 });

@@ -8,6 +8,10 @@ export type RuntimeConfig = {
   searxngUrl: string;
   searchTimeoutMs: number;
   rerankCandidateLimit: number;
+  crawl4aiUrl: string;
+  crawlTimeoutMs: number;
+  crawlConcurrency: number;
+  crawlMaxPages: number;
   openaiApiKey?: string;
   openaiRerankModel?: string;
   openaiTimeoutMs: number;
@@ -26,6 +30,10 @@ const HARD_MAX_RESULTS = 20;
 const DEFAULT_SEARXNG_URL = "http://searxng:8080";
 const DEFAULT_SEARCH_TIMEOUT_MS = 10000;
 const DEFAULT_RERANK_CANDIDATES = 20;
+const DEFAULT_CRAWL4AI_URL = "http://crawl4ai:11235";
+const DEFAULT_CRAWL_TIMEOUT_MS = 20000;
+const DEFAULT_CRAWL_CONCURRENCY = 3;
+const DEFAULT_CRAWL_MAX_PAGES = 5;
 const DEFAULT_OPENAI_TIMEOUT_MS = 30000;
 const DEFAULT_OPENAI_MAX_OUTPUT_TOKENS = 1200;
 const DEFAULT_PRIVACY_MAX_DELAY_MS = 250;
@@ -63,6 +71,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     env.WEBSEARCH_RERANK_CANDIDATES,
     "WEBSEARCH_RERANK_CANDIDATES",
     DEFAULT_RERANK_CANDIDATES
+  );
+  const crawl4aiUrl = parseUrlEnv(
+    env.WEBSEARCH_CRAWL4AI_URL,
+    "WEBSEARCH_CRAWL4AI_URL",
+    DEFAULT_CRAWL4AI_URL
+  );
+  const crawlTimeoutMs = parseIntegerEnv(
+    env.WEBSEARCH_CRAWL_TIMEOUT_MS,
+    "WEBSEARCH_CRAWL_TIMEOUT_MS",
+    DEFAULT_CRAWL_TIMEOUT_MS
+  );
+  const crawlConcurrency = parseIntegerEnv(
+    env.WEBSEARCH_CRAWL_CONCURRENCY,
+    "WEBSEARCH_CRAWL_CONCURRENCY",
+    DEFAULT_CRAWL_CONCURRENCY
+  );
+  const crawlMaxPages = parseIntegerEnv(
+    env.WEBSEARCH_CRAWL_MAX_PAGES,
+    "WEBSEARCH_CRAWL_MAX_PAGES",
+    DEFAULT_CRAWL_MAX_PAGES
   );
   const openaiTimeoutMs = parseIntegerEnv(
     env.WEBSEARCH_OPENAI_TIMEOUT_MS,
@@ -119,6 +147,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   if (rerankCandidateLimit < maxResults) {
     throw new Error("WEBSEARCH_RERANK_CANDIDATES must be at least WEBSEARCH_MAX_RESULTS");
   }
+  if (crawlTimeoutMs < 1) {
+    throw new Error("WEBSEARCH_CRAWL_TIMEOUT_MS must be at least 1");
+  }
+  if (crawlConcurrency < 1) {
+    throw new Error("WEBSEARCH_CRAWL_CONCURRENCY must be at least 1");
+  }
+  if (crawlMaxPages < 1) {
+    throw new Error("WEBSEARCH_CRAWL_MAX_PAGES must be at least 1");
+  }
+  if (crawlMaxPages > rerankCandidateLimit) {
+    throw new Error("WEBSEARCH_CRAWL_MAX_PAGES cannot exceed WEBSEARCH_RERANK_CANDIDATES");
+  }
   if (openaiTimeoutMs < 1) {
     throw new Error("WEBSEARCH_OPENAI_TIMEOUT_MS must be at least 1");
   }
@@ -148,6 +188,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     searxngUrl,
     searchTimeoutMs,
     rerankCandidateLimit,
+    crawl4aiUrl,
+    crawlTimeoutMs,
+    crawlConcurrency,
+    crawlMaxPages,
     openaiApiKey: parseOptionalStringEnv(env.OPENAI_API_KEY),
     openaiRerankModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_RERANK_MODEL),
     openaiTimeoutMs,
