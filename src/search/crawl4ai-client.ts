@@ -4,7 +4,7 @@ import type { CrawlCandidate, CrawlFailureReason, CrawledCandidate } from "./typ
 type Crawl4aiMarkdown =
   | string
   | {
-      raw_markdown?: unknown;
+      raw_markdown?: unknown; // debug-only source field from crawl4ai
       markdown_with_citations?: unknown;
       references_markdown?: unknown;
       fit_markdown?: unknown;
@@ -16,7 +16,7 @@ type Crawl4aiResponse = {
   error?: unknown;
   markdown?: Crawl4aiMarkdown;
   cleaned_html?: unknown;
-  cleanedHtml?: unknown;
+  cleanedHtml?: unknown; // debug-only source field from crawl4ai
   fit_html?: unknown;
   status_code?: unknown;
   http_status?: unknown;
@@ -77,9 +77,9 @@ export async function crawlWithCrawl4ai(
     title: candidate.title,
     status: "success",
     markdown: markdown.raw,
-    markdownWithCitations: markdown.withCitations,
+    markdownWithCitations: markdown.withCitations, // debug-only source text
     referencesMarkdown: markdown.references,
-    cleanedHtml: firstString(body.cleaned_html, body.cleanedHtml, body.fit_html, markdown.fitHtml),
+    cleanedHtml: firstString(body.cleaned_html, body.cleanedHtml, body.fit_html, markdown.fitHtml), // debug-only source text
     httpStatus,
     durationMs: Date.now() - startedAt,
     attempts: 1
@@ -140,7 +140,7 @@ function normalizeMarkdown(markdown: Crawl4aiMarkdown | undefined): {
   }
 
   return {
-    raw: firstString(markdown.raw_markdown, markdown.fit_markdown),
+    raw: firstString(markdown.raw_markdown, markdown.fit_markdown), // debug-only source text
     withCitations: firstString(markdown.markdown_with_citations),
     references: firstString(markdown.references_markdown),
     fitHtml: firstString(markdown.fit_html)

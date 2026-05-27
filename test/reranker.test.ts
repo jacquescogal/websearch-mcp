@@ -168,7 +168,7 @@ test("rerank rejects selected and rejected overlap", async () => {
   );
 });
 
-test("missing OPENAI_API_KEY fails before pretending rerank success", async () => {
+test("missing OPENAI_API_KEY fails before pretending rerank success", async () => { // required
   await assert.rejects(
     rerankCandidates({
       query: "mcp runtime",
@@ -176,7 +176,7 @@ test("missing OPENAI_API_KEY fails before pretending rerank success", async () =
       config: config({ openaiApiKey: undefined }),
       client: fakeClient({ selected: [], rejected: [] })
     }),
-    (error) => error instanceof RerankConfigurationError && /OPENAI_API_KEY/.test(error.message)
+    (error) => error instanceof RerankConfigurationError && /OPENAI_API_KEY/.test(error.message) // required
   );
 });
 

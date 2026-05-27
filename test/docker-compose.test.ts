@@ -8,7 +8,7 @@ const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 
 test("Compose passes active Phase 2 runtime environment into the MCP server", () => {
   for (const variable of [
-    "OPENAI_API_KEY",
+    "OPENAI_API_KEY", // env
     "WEBSEARCH_OPENAI_RERANK_MODEL",
     "WEBSEARCH_OPENAI_TIMEOUT_MS",
     "WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS",

@@ -58,7 +58,7 @@ test("cleanup fails clearly when OpenAI key or noise model config is missing", a
       config: config({ openaiApiKey: undefined }),
       client: fakeClient({ retained: [], filtered: [] })
     }),
-    (error) => error instanceof CleanupConfigurationError && /OPENAI_API_KEY/.test(error.message)
+    (error) => error instanceof CleanupConfigurationError && /OPENAI_API_KEY/.test(error.message) // required
   );
 
   await assert.rejects(
@@ -260,9 +260,9 @@ function crawledCandidates(): CrawledCandidate[] {
       title: "MCP runtime",
       status: "success",
       markdown: "# MCP runtime\nMCP runtime evidence from the crawled page.",
-      markdownWithCitations: "# MCP runtime\nMCP runtime evidence from the crawled page. [1]",
+      markdownWithCitations: "# MCP runtime\nMCP runtime evidence from the crawled page. [1]", // fixture
       referencesMarkdown: "[1]: https://example.com/runtime",
-      cleanedHtml: "<main>MCP runtime evidence from the crawled page.</main>",
+      cleanedHtml: "<main>MCP runtime evidence from the crawled page.</main>", // fixture
       httpStatus: 200,
       durationMs: 3,
       attempts: 1

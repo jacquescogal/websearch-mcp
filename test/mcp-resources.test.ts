@@ -91,6 +91,13 @@ test("README documents MCP resources, prompts, and safety boundary", () => {
   assert.match(readme, /websearch:\/\/prompts\/cleanup/);
   assert.match(readme, /prompt contracts named `rerank` and `cleanup`/);
   assert.match(readme, /not a proxy and does not bypass/i);
+  assert.match(readme, /schemaVersion/);
+  assert.match(readme, /SEARCH_COMPLETE/);
+  assert.match(readme, /SEARCH_FAILED/);
+  assert.match(readme, /errorCode/);
+  assert.match(readme, /stage/);
+  assert.match(readme, /retryable/);
+  assert.match(readme, /safeMessage/);
   assert.equal(readme.includes("websearch://prompts/search"), false);
   assert.equal(readme.includes("websearch://prompts/crawl"), false);
 });

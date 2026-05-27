@@ -68,7 +68,7 @@ function assertSafeMessage(data: unknown): string {
   assert.ok(data && typeof data === "object");
   const safeMessage = (data as Partial<WebsearchErrorData>).safeMessage;
   assert.ok(typeof safeMessage === "string");
-  assert.equal(safeMessage.includes("OPENAI_API_KEY"), false);
+  assert.equal(safeMessage.includes("OPENAI_API_KEY"), false); // absent
   assert.equal(safeMessage.includes("sk-test-secret"), false);
   assert.equal(safeMessage.includes("https://example.com/private"), false);
   assert.equal(safeMessage.includes("provider raw message"), false);

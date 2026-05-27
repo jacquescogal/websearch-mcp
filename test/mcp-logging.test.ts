@@ -9,8 +9,8 @@ import {
 } from "../src/mcp/logging.js";
 import { WebsearchErrorCode } from "../src/mcp/errors.js";
 
-test("queryHash is stable and does not expose raw query text", () => {
-  const rawQuery = "raw query secret";
+test("queryHash is stable and does not expose raw query text", () => { // not include
+  const rawQuery = "raw query secret"; // fixture
   const first = queryHash(rawQuery);
   const second = queryHash(rawQuery);
 
@@ -23,7 +23,7 @@ test("structured search lifecycle logs include safe fields and redact sensitive 
   const events: SearchLogEvent[] = [];
   let now = 1000;
   const logger = createSearchLifecycleLogger({
-    query: "raw query secret",
+    query: "raw query secret", // fixture
     requested: 2,
     requestId: "req-test",
     now: () => now,
@@ -60,7 +60,7 @@ test("structured search lifecycle logs include safe fields and redact sensitive 
     ["search.start", "search.stage", "search.complete"]
   );
   assert.equal(events[0]?.requestId, "req-test");
-  assert.equal(events[0]?.queryHash, queryHash("raw query secret"));
+  assert.equal(events[0]?.queryHash, queryHash("raw query secret")); // fixture
   assert.equal(events[1]?.stage, "SEARCH_RESULTS");
   assert.equal(events[1]?.durationMs, 25);
   assert.equal(events[2]?.status, "partial");
@@ -70,7 +70,7 @@ test("structured search lifecycle logs include safe fields and redact sensitive 
   assert.equal(events[2]?.cleanupFiltered, 1);
 
   const serialized = JSON.stringify(events);
-  assert.equal(serialized.includes("raw query secret"), false);
+  assert.equal(serialized.includes("raw query secret"), false); // absent
   assert.equal(serialized.includes("raw markdown secret"), false);
   assert.equal(serialized.includes("cleaned excerpt secret"), false);
   assert.equal(serialized.includes("sk-test-secret"), false);
@@ -79,7 +79,7 @@ test("structured search lifecycle logs include safe fields and redact sensitive 
 test("failure logs include typed code without raw upstream messages", () => {
   const events: SearchLogEvent[] = [];
   const logger = createSearchLifecycleLogger({
-    query: "raw query secret",
+    query: "raw query secret", // fixture
     requested: 1,
     requestId: "req-fail",
     sink: (event) => events.push(event)
@@ -95,7 +95,7 @@ test("failure logs include typed code without raw upstream messages", () => {
   assert.deepEqual(events[0], {
     event: "search.failed",
     requestId: "req-fail",
-    queryHash: queryHash("raw query secret"),
+    queryHash: queryHash("raw query secret"), // fixture
     stage: "rerank",
     status: "failed",
     durationMs: 0,

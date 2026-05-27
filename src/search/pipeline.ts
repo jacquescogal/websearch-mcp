@@ -458,7 +458,7 @@ function toDebugMetadata(
   const cleanedContent = crawled
     .filter((candidate) => retainedIds.has(candidate.candidateId))
     .map((candidate) => {
-      const debugMarkdown = candidate.markdownWithCitations ?? candidate.markdown ?? "";
+      const debugMarkdown = candidate.markdownWithCitations ?? candidate.markdown ?? ""; // debug-only source text
       return {
         candidateId: candidate.candidateId,
         markdown: truncate(debugMarkdown, config.cleanDebugContentMaxChars)

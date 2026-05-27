@@ -94,7 +94,7 @@ When the MCP client requests progress for a tool call, the server emits `SEARCH_
 
 Runtime search requests always send SearXNG `format=json` and `safesearch=2`. JSON search output must stay enabled in the repo-owned `searxng/settings.yml` for the Compose stack.
 
-OpenAI reranking and cleanup are part of the active Phase 3 path. Set `OPENAI_API_KEY`, `WEBSEARCH_OPENAI_RERANK_MODEL`, and `WEBSEARCH_OPENAI_NOISE_MODEL` before using real search; missing OpenAI config or model-call failures fail clearly and do not silently return original SearXNG order or uncleaned page content.
+OpenAI reranking and cleanup are part of the active Phase 3 path. Set env `OPENAI_API_KEY`, `WEBSEARCH_OPENAI_RERANK_MODEL`, and `WEBSEARCH_OPENAI_NOISE_MODEL` before using real search; missing OpenAI config or model-call failures fail clearly and do not silently return original SearXNG order or uncleaned page content.
 
 The response `status` can be `complete`, `partial`, or `empty`. `complete` means the server returned the requested number of retained clean results. `partial` means at least one retained clean result was returned, but fewer than requested after crawl or cleanup filtering. `empty` means no clean result survived the bounded pipeline.
 
@@ -118,7 +118,33 @@ The server also registers MCP prompt contracts named `rerank` and `cleanup`. The
 
 Resource payloads are JSON objects with `schemaVersion: "v1"`. Human-readable fields use Markdown string values inside the JSON object. The resources and prompts describe only active runtime model prompts; there are no Phase 4 `search` or `crawl` prompt resources.
 
-The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. Prompt and resource contracts expose instructions and schema notes only; they do not expose API keys, raw query text, crawled page content, cleaned excerpts, or logs.
+The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. Prompt and resource contracts expose instructions and schema notes only; they do not log or expose API keys, raw query text, crawled page content, cleaned excerpts, or logs.
+
+## v1 MCP Contract And Observability
+
+Search tool structured output includes `schemaVersion: "v1"`, `status`, `query`, `count`, `results`, and `meta`. Successful `status` values are `complete`, `partial`, and `empty`; all three are normal completed results.
+
+Progress uses a fixed `total: 6` sequence:
+
+1. `SEARCH_START`
+2. `SEARCH_RESULTS`
+3. `RERANK_COMPLETE`
+4. `CRAWL_COMPLETE`
+5. `CLEANUP_COMPLETE`
+6. `SEARCH_COMPLETE`
+
+Execution failures emit one final `SEARCH_FAILED` progress event and throw typed MCP JSON-RPC error data with `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages.
+
+Structured lifecycle logs are emitted as JSON objects with request ID, stage, status, duration, query hash, requested/returned counts, crawl failure counts, cleanup filtered counts, and error code when applicable. Logs do not include raw query text, crawled markdown, cleaned excerpts, API keys, or raw upstream provider messages.
+
+Final local verification:
+
+```bash
+npm test
+npm run typecheck
+npm run build
+docker compose config >/tmp/websearch-compose-phase4.yml
+```
 
 ## Environment
 
@@ -138,7 +164,7 @@ Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables a
 - `WEBSEARCH_CRAWL_TIMEOUT_MS`
 - `WEBSEARCH_CRAWL_CONCURRENCY`
 - `WEBSEARCH_CRAWL_MAX_PAGES`
-- `OPENAI_API_KEY`
+- `OPENAI_API_KEY` (env)
 - `WEBSEARCH_OPENAI_RERANK_MODEL`
 - `WEBSEARCH_OPENAI_NOISE_MODEL`
 - `WEBSEARCH_OPENAI_TIMEOUT_MS`

@@ -18,7 +18,7 @@ test("crawl4ai client posts the target URL and normalizes markdown metadata", as
         success: true,
         status_code: 202,
         markdown: {
-          raw_markdown: "# Raw crawl",
+          raw_markdown: "# Raw crawl", // fixture
           markdown_with_citations: "# Raw crawl [1]",
           references_markdown: "[1]: https://example.com/page"
         },
@@ -45,9 +45,9 @@ test("crawl4ai client posts the target URL and normalizes markdown metadata", as
     assert.equal(result.candidateId, "result-1");
     assert.equal(result.url, "https://example.com/page");
     assert.equal(result.markdown, "# Raw crawl");
-    assert.equal(result.markdownWithCitations, "# Raw crawl [1]");
+    assert.equal(result.markdownWithCitations, "# Raw crawl [1]"); // fixture
     assert.equal(result.referencesMarkdown, "[1]: https://example.com/page");
-    assert.equal(result.cleanedHtml, "<main>Raw crawl</main>");
+    assert.equal(result.cleanedHtml, "<main>Raw crawl</main>"); // fixture
     assert.equal(result.httpStatus, 202);
     assert.equal(result.attempts, 1);
     assert.ok(result.durationMs >= 0);
@@ -67,7 +67,7 @@ test("crawl4ai client normalizes string markdown responses", async () => {
 
     assert.equal(result.status, "success");
     assert.equal(result.markdown, "plain markdown");
-    assert.equal(result.markdownWithCitations, undefined);
+    assert.equal(result.markdownWithCitations, undefined); // fixture
     assert.equal(result.httpStatus, 200);
   } finally {
     await server.close();

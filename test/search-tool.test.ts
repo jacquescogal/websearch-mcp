@@ -82,7 +82,7 @@ test("WEBSEARCH_RERANK_CANDIDATES cannot undercut WEBSEARCH_MAX_RESULTS", () => 
 
 test("OpenAI rerank config loads optional key/model and bounded defaults", () => {
   const config = loadConfig({
-    OPENAI_API_KEY: " test-key ",
+    OPENAI_API_KEY: " test-key ", // env
     WEBSEARCH_OPENAI_RERANK_MODEL: " gpt-5.4-mini-test "
   });
 
@@ -521,7 +521,7 @@ test("search tool emits redaction-safe structured lifecycle logs", async () => {
 
   assert.ok(handler);
   const result = await handler(
-    { query: "raw query secret", n: 2 },
+    { query: "raw query secret", n: 2 }, // fixture
     {
       _meta: { progressToken: "search-log" },
       sendNotification: async () => undefined
@@ -537,7 +537,7 @@ test("search tool emits redaction-safe structured lifecycle logs", async () => {
   assert.equal(finalLog.status, "partial");
   assert.equal(finalLog.returned, 1);
   assert.equal(finalLog.durationMs, 50);
-  assert.equal(JSON.stringify(logs).includes("raw query secret"), false);
+  assert.equal(JSON.stringify(logs).includes("raw query secret"), false); // absent
 });
 
 test("search tool keeps partial and empty pipeline outcomes as successful structured results", async () => {

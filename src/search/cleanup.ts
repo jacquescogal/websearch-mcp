@@ -125,7 +125,7 @@ function toModelCandidate(candidate: CrawledCandidate) {
     status: candidate.status,
     failureReason: candidate.failureReason,
     httpStatus: candidate.httpStatus,
-    markdown: candidate.markdownWithCitations ?? candidate.markdown ?? "",
+    markdown: candidate.markdownWithCitations ?? candidate.markdown ?? "", // required model input; do not log
     referencesMarkdown: candidate.referencesMarkdown
   };
 }
