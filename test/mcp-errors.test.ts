@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+
+import { toMcpSearchError, WebsearchErrorCode } from "../src/mcp/errors.js";
+import { CleanupConfigurationError, CleanupModelError } from "../src/search/cleanup.js";
+import { RerankConfigurationError, RerankModelError } from "../src/search/reranker.js";
+
+test("maps known search failures to stable safe MCP error data", () => {
+  const cases = [
+    {
+      error: new RerankConfigurationError("OPENAI_API_KEY is required for OpenAI reranking"),
+      expectedCode: WebsearchErrorCode.RerankConfigError,
+      expectedStage: "rerank",
+      retryable: false
+    },
+    {
+      error: new RerankModelError("OpenAI rerank failed: provider raw message with sk-test-secret"),
+      expectedCode: WebsearchErrorCode.RerankModelError,
+      expectedStage: "rerank",
+      retryable: true
+    },
+    {
+      error: new CleanupConfigurationError("OPENAI_API_KEY is required for OpenAI cleanup"),
+      expectedCode: WebsearchErrorCode.CleanupConfigError,
+      expectedStage: "cleanup",
+      retryable: false
+    },
+    {
+      error: new CleanupModelError("OpenAI cleanup failed: provider raw message with https://example.com/private"),
+      expectedCode: WebsearchErrorCode.CleanupModelError,
+      expectedStage: "cleanup",
+      retryable: true
+    },
+    {
+      error: new Error("local search rate limit exceeded"),
+      expectedCode: WebsearchErrorCode.RateLimited,
+      expectedStage: "rate_limit",
+      retryable: true
+    }
+  ];
+
+  for (const item of cases) {
+    const mapped = toMcpSearchError(item.error, "unknown");
+    assert.ok(mapped instanceof McpError);
+    assert.equal(mapped.code, ErrorCode.InternalError);
+    assert.deepEqual(mapped.data, {
+      errorCode: item.expectedCode,
+      stage: item.expectedStage,
+      retryable: item.retryable,
+      safeMessage: assertSafeMessage(mapped.data)
+    });
+  }
+});
+
+test("unknown search failures use a safe fallback message", () => {
+  const mapped = toMcpSearchError(new Error("raw provider message for https://example.com/private"), "search");
+
+  assert.equal(mapped.data.errorCode, WebsearchErrorCode.UnknownSearchError);
+  assert.equal(mapped.data.stage, "search");
+  assert.equal(mapped.data.retryable, false);
+  assert.equal(mapped.data.safeMessage, "Search failed before results could be returned.");
+});
+
+function assertSafeMessage(data: unknown): string {
+  assert.ok(data && typeof data === "object");
+  const safeMessage = (data as { safeMessage?: unknown }).safeMessage;
+  assert.equal(typeof safeMessage, "string");
+  assert.equal(safeMessage.includes("OPENAI_API_KEY"), false);
+  assert.equal(safeMessage.includes("sk-test-secret"), false);
+  assert.equal(safeMessage.includes("https://example.com/private"), false);
+  assert.equal(safeMessage.includes("provider raw message"), false);
+  return safeMessage;
+}

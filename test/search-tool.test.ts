@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpError } from "@modelcontextprotocol/sdk/types.js";
 
 import { loadConfig } from "../src/config.js";
 import {
@@ -9,6 +10,7 @@ import {
   notifySearchStart,
   registerSearchTool
 } from "../src/mcp/tools/search.js";
+import { WebsearchErrorCode } from "../src/mcp/errors.js";
 import { createSearchPipeline } from "../src/search/pipeline.js";
 import type { SearchCandidate, SearchInput, SearchPipeline, SearchPipelineResponse } from "../src/search/types.js";
 
@@ -171,6 +173,7 @@ test("privacy timing and search rate-limit config rejects unsafe bounds", () => 
 
 test("search tool emits SEARCH_START then delegates to the injected pipeline", async () => {
   const response: SearchPipelineResponse = {
+    schemaVersion: "v1",
     query: "mcp runtime",
     count: 2,
     results: [
@@ -270,8 +273,10 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
         }
       ) => Promise<{ content: Array<{ type: "text"; text: string }>; structuredContent: unknown }>)
     | undefined;
+  let definition: { outputSchema?: unknown } | undefined;
   const server = {
-    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+    registerTool: (_name: string, registeredDefinition: unknown, registeredHandler: typeof handler) => {
+      definition = registeredDefinition as typeof definition;
       handler = registeredHandler;
     }
   } as unknown as McpServer;
@@ -307,6 +312,7 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
   );
 
   assert.ok(handler);
+  assert.ok(definition?.outputSchema);
   const result = await handler(
     { query: "mcp runtime", n: 2 },
     {
@@ -327,11 +333,184 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
     params: {
       progressToken: "search-1",
       progress: 1,
-      total: 1,
+      total: 6,
       message: "SEARCH_START",
       _meta: { stage: "SEARCH_START" }
     }
   });
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { message: string } }).params.message),
+    ["SEARCH_START", "SEARCH_COMPLETE"]
+  );
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { total: number } }).params.total),
+    [6, 6]
+  );
+  assert.deepEqual((notifications[1] as { params: { _meta: unknown } }).params._meta, {
+    stage: "SEARCH_COMPLETE",
+    status: "partial",
+    counts: response.meta.counts
+  });
+});
+
+test("search tool emits full ordered progress lifecycle from the pipeline", async () => {
+  const notifications: unknown[] = [];
+  let handler:
+    | ((
+        input: SearchInput,
+        extra: {
+          _meta?: { progressToken?: string | number };
+          sendNotification: (notification: unknown) => Promise<void>;
+        }
+      ) => Promise<{ structuredContent: unknown }>)
+    | undefined;
+
+  const server = {
+    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+      handler = registeredHandler;
+    }
+  } as unknown as McpServer;
+
+  registerSearchTool(server, config(), createSearchPipeline(config(), {
+    searchSearxng: async () => candidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => reranked(),
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}`,
+      httpStatus: 200,
+      durationMs: 1,
+      attempts: 1
+    }),
+    cleanupCandidates: async () => ({
+      retained: [
+        {
+          candidateId: "result-2",
+          evidenceExcerpt: "Best direct evidence.",
+          citationUrl: "https://example.com/server",
+          qualityScore: 0.95,
+          reason: "Best direct evidence."
+        }
+      ],
+      filtered: [],
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 1,
+        filteredSummary: { total: 0, byReason: {} }
+      }
+    })
+  }));
+
+  assert.ok(handler);
+  await handler(
+    { query: "mcp runtime", n: 1 },
+    {
+      _meta: { progressToken: "search-ordered" },
+      sendNotification: async (notification: unknown) => {
+        notifications.push(notification);
+      }
+    }
+  );
+
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { message: string } }).params.message),
+    ["SEARCH_START", "SEARCH_RESULTS", "RERANK_COMPLETE", "CRAWL_COMPLETE", "CLEANUP_COMPLETE", "SEARCH_COMPLETE"]
+  );
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { total: number } }).params.total),
+    [6, 6, 6, 6, 6, 6]
+  );
+});
+
+test("search tool turns thrown pipeline failures into typed MCP errors and SEARCH_FAILED progress", async () => {
+  const notifications: unknown[] = [];
+  let handler:
+    | ((
+        input: SearchInput,
+        extra: {
+          _meta?: { progressToken?: string | number };
+          sendNotification: (notification: unknown) => Promise<void>;
+        }
+      ) => Promise<unknown>)
+    | undefined;
+
+  const server = {
+    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+      handler = registeredHandler;
+    }
+  } as unknown as McpServer;
+
+  registerSearchTool(server, config(), async (_input, context) => {
+    await context?.onProgress?.({ stage: "SEARCH_RESULTS", counts: { searched: 2 } });
+    throw new Error("local search rate limit exceeded with raw detail");
+  });
+
+  assert.ok(handler);
+  await assert.rejects(
+    handler(
+      { query: "mcp runtime", n: 1 },
+      {
+        _meta: { progressToken: "search-failed" },
+        sendNotification: async (notification: unknown) => {
+          notifications.push(notification);
+        }
+      }
+    ),
+    (error) => {
+      assert.ok(error instanceof McpError);
+      assert.deepEqual(error.data, {
+        errorCode: WebsearchErrorCode.RateLimited,
+        stage: "rate_limit",
+        retryable: true,
+        safeMessage: "Local search rate limit exceeded; retry later."
+      });
+      return true;
+    }
+  );
+
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { message: string } }).params.message),
+    ["SEARCH_START", "SEARCH_RESULTS", "SEARCH_FAILED"]
+  );
+  assert.deepEqual((notifications[2] as { params: { _meta: unknown } }).params._meta, {
+    stage: "SEARCH_FAILED",
+    failedStage: "rate_limit",
+    errorCode: WebsearchErrorCode.RateLimited,
+    retryable: true,
+    safeMessage: "Local search rate limit exceeded; retry later."
+  });
+});
+
+test("search tool keeps partial and empty pipeline outcomes as successful structured results", async () => {
+  for (const status of ["partial", "empty"] as const) {
+    let handler:
+      | ((
+          input: SearchInput,
+          extra: {
+            _meta?: { progressToken?: string | number };
+            sendNotification: (notification: unknown) => Promise<void>;
+          }
+        ) => Promise<{ isError?: boolean; structuredContent: unknown }>)
+      | undefined;
+    const response = emptyResponse(status);
+    const server = {
+      registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+        handler = registeredHandler;
+      }
+    } as unknown as McpServer;
+
+    registerSearchTool(server, config(), async () => response);
+    assert.ok(handler);
+    const result = await handler({ query: "mcp runtime", n: 2 }, { sendNotification: async () => undefined });
+
+    assert.equal(result.isError, undefined);
+    assert.equal((result.structuredContent as SearchPipelineResponse).status, status);
+  }
 });
 
 test("search pipeline reranks before selecting results and crawlCandidates", async () => {
@@ -535,7 +714,7 @@ test("emits SEARCH_START once when a progress token is present", async () => {
     params: {
       progressToken: "search-1",
       progress: 1,
-      total: 1,
+      total: 6,
       message: "SEARCH_START",
       _meta: { stage: "SEARCH_START" }
     }
@@ -569,6 +748,56 @@ function config() {
     crawlTimeoutMs: 20000,
     crawlConcurrency: 3,
     crawlMaxPages: 5
+  };
+}
+
+function emptyResponse(status: "partial" | "empty"): SearchPipelineResponse {
+  return {
+    schemaVersion: "v1",
+    status,
+    query: "mcp runtime",
+    count: status === "partial" ? 1 : 0,
+    results: [],
+    meta: {
+      search: {
+        upstream: "searxng",
+        candidateCount: 0,
+        requestedCount: 2
+      },
+      reranking: {
+        status: "ranked",
+        model: "gpt-5.4-mini-test",
+        candidateCount: 0,
+        selected: [],
+        rejected: []
+      },
+      crawling: {
+        attemptedCount: 0,
+        succeededCount: 0,
+        failedCount: 0,
+        candidates: []
+      },
+      cleanup: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 0,
+        filteredSummary: { total: 0, byReason: {} }
+      },
+      counts: {
+        requested: 2,
+        returned: status === "partial" ? 1 : 0,
+        searched: 0,
+        rerankedSelected: 0,
+        crawlAttempted: 0,
+        crawlSucceeded: 0,
+        crawlFailed: 0,
+        crawlRetried: 0,
+        fallbackCrawled: 0,
+        cleanupRetained: 0,
+        cleanupFiltered: 0,
+        cleanupFailed: 0
+      }
+    }
   };
 }
 
