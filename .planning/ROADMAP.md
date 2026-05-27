@@ -71,7 +71,7 @@ Plans:
 
 ### Phase 3: Crawl, Noise Reduction, and Result Assembly
 
-**Goal:** The server crawls only the top reranked candidates, filters noisy content, and returns useful partial or complete final results.
+**Goal:** As a local MCP client, I want to crawl only the top reranked search candidates and receive cleaned result content, so that I can use relevant web evidence without manually opening noisy pages.
 **Mode:** mvp
 
 **Requirements:** CRAWL-01, CRAWL-02, CRAWL-03, CRAWL-04, NOISE-01, NOISE-02, NOISE-03, NOISE-04, PERF-01, PERF-02
