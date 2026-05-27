@@ -488,7 +488,16 @@ function candidates(): SearchCandidate[] {
 
 function fallbackCandidates(): SearchCandidate[] {
   return [
-    ...candidates(),
+    candidates()[0] as SearchCandidate,
+    candidates()[1] as SearchCandidate,
+    {
+      candidateId: "result-3",
+      title: "Official MCP docs",
+      url: "https://example.com/official",
+      snippet: "Official fallback evidence.",
+      source: { upstream: "searxng", engine: "brave", score: 0.8 },
+      position: 3
+    },
     {
       candidateId: "result-4",
       title: "Raw unselected result",

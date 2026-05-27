@@ -238,6 +238,20 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
             attempts: 1
           }
         ]
+      },
+      counts: {
+        requested: 2,
+        returned: 1,
+        searched: 1,
+        rerankedSelected: 1,
+        crawlAttempted: 1,
+        crawlSucceeded: 1,
+        crawlFailed: 0,
+        crawlRetried: 0,
+        fallbackCrawled: 0,
+        cleanupRetained: 1,
+        cleanupFiltered: 0,
+        cleanupFailed: 0
       }
     }
   };

@@ -166,6 +166,21 @@ export type SearchDebugMetadata = {
   }>;
 };
 
+export type SearchPipelineCounts = {
+  requested: number;
+  returned: number;
+  searched: number;
+  rerankedSelected: number;
+  crawlAttempted: number;
+  crawlSucceeded: number;
+  crawlFailed: number;
+  crawlRetried: number;
+  fallbackCrawled: number;
+  cleanupRetained: number;
+  cleanupFiltered: number;
+  cleanupFailed: number;
+};
+
 export type SearchPipelineResponse = {
   status: SearchPipelineStatus;
   query: string;
@@ -180,6 +195,7 @@ export type SearchPipelineResponse = {
     reranking: RerankMetadata;
     crawling: CrawlMetadata;
     cleanup: CleanupMetadata;
+    counts: SearchPipelineCounts;
     debug?: SearchDebugMetadata;
   };
 };

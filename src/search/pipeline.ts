@@ -8,6 +8,7 @@ import type {
   CrawlCandidate,
   CrawlCandidateExecutor,
   CleanupCandidatesExecutor,
+  CleanupFilteredSummary,
   CleanupResult,
   CrawledCandidate,
   CrawlMetadata,
@@ -66,24 +67,25 @@ export function createSearchPipeline(
       config
     });
     const candidatesById = new Map(candidates.map((candidate) => [candidate.candidateId, candidate]));
-    const selected = reranked.selected
+    const selectedPool = reranked.selected
       .slice()
       .sort((left, right) => left.rank - right.rank)
-      .slice(0, input.n);
-    const crawlCandidates = selected.map((ranking) => toCrawlCandidate(ranking, candidatesById));
-    const crawled = await crawlSelectedCandidates(crawlCandidates.slice(0, config.crawlMaxPages), runCrawl, config);
-    const cleanup = await runCleanup({
+      .slice(0, config.crawlMaxPages);
+    const crawlCandidates = selectedPool.map((ranking) => toCrawlCandidate(ranking, candidatesById));
+    const assembly = await assembleCleanResults({
       query: input.query,
-      candidates: crawled,
+      requestedCount: input.n,
+      selected: selectedPool,
+      candidatesById,
+      crawlCandidates,
       config
-    });
-    const results = cleanup.retained.map((retained) => toPipelineResult(retained, selected, candidatesById, crawled));
+    }, runCrawl, runCleanup);
 
     return {
-      status: toPipelineStatus(results.length, input.n),
+      status: toPipelineStatus(assembly.results.length, input.n),
       query: input.query,
-      count: results.length,
-      results,
+      count: assembly.results.length,
+      results: assembly.results,
       meta: {
         search: {
           upstream: "searxng",
@@ -91,11 +93,108 @@ export function createSearchPipeline(
           requestedCount: input.n
         },
         reranking: reranked.metadata,
-        crawling: toCrawlMetadata(crawled),
-        cleanup: cleanup.metadata,
-        debug: toDebugMetadata(config, cleanup, crawled, crawlCandidates)
+        crawling: toCrawlMetadata(assembly.crawled),
+        cleanup: assembly.cleanup.metadata,
+        counts: toCounts({
+          requestedCount: input.n,
+          returnedCount: assembly.results.length,
+          searchedCount: candidates.length,
+          rerankedSelectedCount: selectedPool.length,
+          crawled: assembly.crawled,
+          cleanup: assembly.cleanup,
+          fallbackCrawledCount: assembly.fallbackCrawledCount
+        }),
+        debug: toDebugMetadata(config, assembly.cleanup, assembly.crawled, crawlCandidates)
       }
     };
+  };
+}
+
+type AssemblyContext = {
+  query: string;
+  requestedCount: number;
+  selected: RerankedCandidate[];
+  candidatesById: Map<string, SearchCandidate>;
+  crawlCandidates: CrawlCandidate[];
+  config: RuntimeConfig;
+};
+
+type AssemblyResult = {
+  results: SearchPipelineResponse["results"];
+  crawled: CrawledCandidate[];
+  cleanup: CleanupResult;
+  fallbackCrawledCount: number;
+};
+
+async function assembleCleanResults(
+  context: AssemblyContext,
+  crawlCandidate: CrawlCandidateExecutor,
+  cleanupCandidateBatch: CleanupCandidatesExecutor
+): Promise<AssemblyResult> {
+  const crawled: CrawledCandidate[] = [];
+  const retained: CleanupResult["retained"] = [];
+  const filtered: CleanupResult["filtered"] = [];
+  let cleanupModel = context.config.openaiNoiseModel ?? "";
+  let fallbackCrawledCount = 0;
+
+  const firstPass = context.crawlCandidates.slice(0, Math.min(context.requestedCount, context.config.crawlMaxPages));
+  const firstPassCrawled = await crawlSelectedCandidates(firstPass, crawlCandidate, context.config);
+  crawled.push(...firstPassCrawled);
+  const firstPassCleanup = await cleanupCandidateBatch({
+    query: context.query,
+    candidates: firstPassCrawled,
+    config: context.config
+  });
+  cleanupModel = firstPassCleanup.metadata.model;
+  retained.push(...firstPassCleanup.retained);
+  filtered.push(...firstPassCleanup.filtered);
+
+  let nextIndex = firstPass.length;
+  while (
+    retained.length < context.requestedCount &&
+    nextIndex < context.crawlCandidates.length &&
+    crawled.length < context.config.crawlMaxPages
+  ) {
+    const fallbackCandidate = context.crawlCandidates[nextIndex];
+    nextIndex += 1;
+    if (!fallbackCandidate) {
+      break;
+    }
+
+    const fallbackCrawled = await crawlSelectedCandidates([fallbackCandidate], crawlCandidate, context.config);
+    fallbackCrawledCount += fallbackCrawled.length;
+    crawled.push(...fallbackCrawled);
+    const fallbackCleanup = await cleanupCandidateBatch({
+      query: context.query,
+      candidates: fallbackCrawled,
+      config: context.config
+    });
+    cleanupModel = fallbackCleanup.metadata.model;
+    retained.push(...fallbackCleanup.retained);
+    filtered.push(...fallbackCleanup.filtered);
+  }
+
+  const cleanup = {
+    retained,
+    filtered,
+    metadata: {
+      status: "cleaned" as const,
+      model: cleanupModel,
+      retainedCount: retained.length,
+      filteredSummary: summarizeFiltered(filtered)
+    }
+  };
+
+  const results = cleanup.retained
+    .slice(0, context.requestedCount)
+    .map((item) => toPipelineResult(item, context.selected, context.candidatesById, crawled))
+    .sort((left, right) => left.rank - right.rank);
+
+  return {
+    results,
+    crawled,
+    cleanup,
+    fallbackCrawledCount
   };
 }
 
@@ -184,6 +283,42 @@ function toCrawlMetadata(candidates: CrawledCandidate[]): CrawlMetadata {
     succeededCount: candidates.filter((candidate) => candidate.status === "success").length,
     failedCount: candidates.filter((candidate) => candidate.status === "failed").length,
     candidates: metadataCandidates
+  };
+}
+
+function toCounts(input: {
+  requestedCount: number;
+  returnedCount: number;
+  searchedCount: number;
+  rerankedSelectedCount: number;
+  crawled: CrawledCandidate[];
+  cleanup: CleanupResult;
+  fallbackCrawledCount: number;
+}): SearchPipelineResponse["meta"]["counts"] {
+  return {
+    requested: input.requestedCount,
+    returned: input.returnedCount,
+    searched: input.searchedCount,
+    rerankedSelected: input.rerankedSelectedCount,
+    crawlAttempted: input.crawled.length,
+    crawlSucceeded: input.crawled.filter((candidate) => candidate.status === "success").length,
+    crawlFailed: input.crawled.filter((candidate) => candidate.status === "failed").length,
+    crawlRetried: input.crawled.reduce((sum, candidate) => sum + Math.max(candidate.attempts - 1, 0), 0),
+    fallbackCrawled: input.fallbackCrawledCount,
+    cleanupRetained: input.cleanup.retained.length,
+    cleanupFiltered: input.cleanup.filtered.length,
+    cleanupFailed: input.cleanup.filtered.filter((candidate) => candidate.reasonCode === "cleanup_failed").length
+  };
+}
+
+function summarizeFiltered(filtered: CleanupResult["filtered"]): CleanupFilteredSummary {
+  const byReason: CleanupFilteredSummary["byReason"] = {};
+  for (const item of filtered) {
+    byReason[item.reasonCode] = (byReason[item.reasonCode] ?? 0) + 1;
+  }
+  return {
+    total: filtered.length,
+    byReason
   };
 }
 
