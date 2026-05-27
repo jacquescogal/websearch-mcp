@@ -20,13 +20,14 @@ export type SearchCandidate = {
 
 export type SearchPipelineResult = {
   rank: number;
-  candidateId: string;
   title: string;
   url: string;
   snippet: string;
+  evidenceExcerpt: string;
+  citationUrl: string;
   source: "searxng";
   score?: number;
-  rankReason?: string;
+  crawlStatus: CrawlStatus;
 };
 
 export type RerankedCandidate = {
@@ -75,9 +76,9 @@ export type CrawledCandidate = {
   title: string;
   status: CrawlStatus;
   markdown?: string;
-  markdownWithCitations?: string;
+  markdownWithCitations?: string; // debug-only source text
   referencesMarkdown?: string;
-  cleanedHtml?: string;
+  cleanedHtml?: string; // debug-only source text
   httpStatus?: number;
   durationMs: number;
   attempts: number;
@@ -106,11 +107,70 @@ export type CrawlMetadata = {
 
 export type CrawlCandidateExecutor = (candidate: CrawlCandidate) => Promise<CrawledCandidate>;
 
+export type CleanupReasonCode =
+  | "duplicate"
+  | "irrelevant"
+  | "unsafe"
+  | "restricted"
+  | "boilerplate"
+  | "low_information"
+  | "crawl_failed"
+  | "cleanup_failed";
+
+export type RetainedCleanupDecision = {
+  candidateId: string;
+  evidenceExcerpt: string;
+  citationUrl: string;
+  qualityScore: number;
+  reason: string;
+};
+
+export type FilteredCleanupDecision = {
+  candidateId: string;
+  reasonCode: CleanupReasonCode;
+  reason: string;
+};
+
+export type CleanupFilteredSummary = {
+  total: number;
+  byReason: Partial<Record<CleanupReasonCode, number>>;
+};
+
+export type CleanupMetadata = {
+  status: "cleaned";
+  model: string;
+  retainedCount: number;
+  filteredSummary: CleanupFilteredSummary;
+};
+
+export type CleanupResult = {
+  retained: RetainedCleanupDecision[];
+  filtered: FilteredCleanupDecision[];
+  metadata: CleanupMetadata;
+};
+
+export type CleanupCandidatesExecutor = (input: {
+  query: string;
+  candidates: CrawledCandidate[];
+  config: import("../config.js").RuntimeConfig;
+}) => Promise<CleanupResult>;
+
+export type SearchPipelineStatus = "complete" | "partial" | "empty";
+
+export type SearchDebugMetadata = {
+  crawlCandidates?: CrawlCandidate[];
+  filteredCandidates?: FilteredCleanupDecision[];
+  cleanedContent?: Array<{
+    candidateId: string;
+    markdown: string;
+  }>;
+};
+
 export type SearchPipelineResponse = {
+  status: SearchPipelineStatus;
   query: string;
   count: number;
   results: SearchPipelineResult[];
-  crawlCandidates: CrawlCandidate[];
   meta: {
     search: {
       upstream: "searxng";
@@ -119,6 +179,8 @@ export type SearchPipelineResponse = {
     };
     reranking: RerankMetadata;
     crawling: CrawlMetadata;
+    cleanup: CleanupMetadata;
+    debug?: SearchDebugMetadata;
   };
 };
 

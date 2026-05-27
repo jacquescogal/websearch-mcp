@@ -274,16 +274,20 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
       searxngUrl: "http://searxng:8080",
       searchTimeoutMs: 10000,
       rerankCandidateLimit: 20,
+      crawl4aiUrl: "http://crawl4ai:11235",
+      crawlTimeoutMs: 20000,
+      crawlConcurrency: 3,
+      crawlMaxPages: 5,
       openaiTimeoutMs: 30000,
       openaiMaxOutputTokens: 1200,
+      openaiNoiseModel: "gpt-5.4-mini-test",
+      cleanExcerptMaxChars: 2000,
+      cleanDebugContentMaxChars: 12000,
+      debugMetadataEnabled: false,
       privacyMaxDelayMs: 250,
       privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
       searchRateLimitPerMinute: 60,
       searchRateLimitBurst: 10,
-      crawl4aiUrl: "http://crawl4ai:11235",
-      crawlTimeoutMs: 20000,
-      crawlConcurrency: 3,
-      crawlMaxPages: 5
     },
     pipeline
   );
@@ -402,6 +406,24 @@ test("search pipeline reranks before selecting results and crawlCandidates", asy
       httpStatus: 200,
       durationMs: 1,
       attempts: 1
+    }),
+    cleanupCandidates: async () => ({
+      retained: [
+        {
+          candidateId: "result-2",
+          evidenceExcerpt: "Best direct evidence.",
+          citationUrl: "https://example.com/server",
+          qualityScore: 0.95,
+          reason: "Best direct evidence."
+        }
+      ],
+      filtered: [],
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 1,
+        filteredSummary: { total: 0, byReason: {} }
+      }
     })
   });
 
@@ -415,15 +437,11 @@ test("search pipeline reranks before selecting results and crawlCandidates", asy
     }
   ]);
   assert.deepEqual(
-    response.results.map((result) => result.candidateId),
-    ["result-2"]
+    response.results.map((result) => result.url),
+    ["https://example.com/server"]
   );
-  assert.equal(response.results[0]?.rankReason, "Best direct evidence.");
-  assert.deepEqual(
-    response.crawlCandidates.map((candidate) => candidate.candidateId),
-    ["result-2"]
-  );
-  assert.ok(!response.crawlCandidates.some((candidate) => candidate.candidateId === "result-3"));
+  assert.equal(response.results[0]?.evidenceExcerpt, "Best direct evidence.");
+  assert.equal(response.status, "complete");
   assert.equal(response.meta.reranking.selected.length, 2);
   assert.equal(response.meta.reranking.rejected[0]?.candidateId, "result-3");
 });
@@ -523,8 +541,12 @@ function config() {
     rerankCandidateLimit: 20,
     openaiApiKey: "test-key",
     openaiRerankModel: "gpt-5.4-mini-test",
+    openaiNoiseModel: "gpt-5.4-mini-test",
     openaiTimeoutMs: 30000,
     openaiMaxOutputTokens: 1200,
+    cleanExcerptMaxChars: 2000,
+    cleanDebugContentMaxChars: 12000,
+    debugMetadataEnabled: false,
     privacyMaxDelayMs: 250,
     privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
     searchRateLimitPerMinute: 60,

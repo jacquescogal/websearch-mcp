@@ -14,8 +14,12 @@ export type RuntimeConfig = {
   crawlMaxPages: number;
   openaiApiKey?: string;
   openaiRerankModel?: string;
+  openaiNoiseModel?: string;
   openaiTimeoutMs: number;
   openaiMaxOutputTokens: number;
+  cleanExcerptMaxChars: number;
+  cleanDebugContentMaxChars: number;
+  debugMetadataEnabled: boolean;
   privacyMaxDelayMs: number;
   privacyUserAgents: string[];
   searchRateLimitPerMinute: number;
@@ -36,6 +40,8 @@ const DEFAULT_CRAWL_CONCURRENCY = 3;
 const DEFAULT_CRAWL_MAX_PAGES = 5;
 const DEFAULT_OPENAI_TIMEOUT_MS = 30000;
 const DEFAULT_OPENAI_MAX_OUTPUT_TOKENS = 1200;
+const DEFAULT_CLEAN_EXCERPT_MAX_CHARS = 2000;
+const DEFAULT_CLEAN_DEBUG_CONTENT_MAX_CHARS = 12000;
 const DEFAULT_PRIVACY_MAX_DELAY_MS = 250;
 const MAX_PRIVACY_DELAY_MS = 1000;
 const DEFAULT_PRIVACY_USER_AGENTS = ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"];
@@ -102,6 +108,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     "WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS",
     DEFAULT_OPENAI_MAX_OUTPUT_TOKENS
   );
+  const cleanExcerptMaxChars = parseIntegerEnv(
+    env.WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS,
+    "WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS",
+    DEFAULT_CLEAN_EXCERPT_MAX_CHARS
+  );
+  const cleanDebugContentMaxChars = parseIntegerEnv(
+    env.WEBSEARCH_CLEAN_DEBUG_CONTENT_MAX_CHARS,
+    "WEBSEARCH_CLEAN_DEBUG_CONTENT_MAX_CHARS",
+    DEFAULT_CLEAN_DEBUG_CONTENT_MAX_CHARS
+  );
+  const debugMetadataEnabled = parseBooleanEnv(env.WEBSEARCH_DEBUG_METADATA, "WEBSEARCH_DEBUG_METADATA", false);
   const privacyMaxDelayMs = parseIntegerEnv(
     env.WEBSEARCH_PRIVACY_MAX_DELAY_MS,
     "WEBSEARCH_PRIVACY_MAX_DELAY_MS",
@@ -165,6 +182,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   if (openaiMaxOutputTokens < 1) {
     throw new Error("WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS must be at least 1");
   }
+  if (cleanExcerptMaxChars < 1) {
+    throw new Error("WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS must be at least 1");
+  }
+  if (cleanDebugContentMaxChars < 1) {
+    throw new Error("WEBSEARCH_CLEAN_DEBUG_CONTENT_MAX_CHARS must be at least 1");
+  }
   if (privacyMaxDelayMs < 0 || privacyMaxDelayMs > MAX_PRIVACY_DELAY_MS) {
     throw new Error(`WEBSEARCH_PRIVACY_MAX_DELAY_MS must be an integer from 0 through ${MAX_PRIVACY_DELAY_MS}`);
   }
@@ -194,8 +217,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     crawlMaxPages,
     openaiApiKey: parseOptionalStringEnv(env.OPENAI_API_KEY),
     openaiRerankModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_RERANK_MODEL),
+    openaiNoiseModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_NOISE_MODEL),
     openaiTimeoutMs,
     openaiMaxOutputTokens,
+    cleanExcerptMaxChars,
+    cleanDebugContentMaxChars,
+    debugMetadataEnabled,
     privacyMaxDelayMs,
     privacyUserAgents,
     searchRateLimitPerMinute,
@@ -250,6 +277,21 @@ function parseRequiredCsvEnv(value: string | undefined, name: string, defaultVal
 function parseOptionalStringEnv(value: string | undefined): string | undefined {
   const parsed = value?.trim();
   return parsed && parsed.length > 0 ? parsed : undefined;
+}
+
+function parseBooleanEnv(value: string | undefined, name: string, defaultValue: boolean): boolean {
+  if (value === undefined || value.trim() === "") {
+    return defaultValue;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true") {
+    return true;
+  }
+  if (normalized === "false") {
+    return false;
+  }
+  throw new Error(`${name} must be true or false`);
 }
 
 function parseUrlEnv(value: string | undefined, name: string, defaultValue: string): string {

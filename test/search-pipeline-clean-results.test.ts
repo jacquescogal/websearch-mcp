@@ -32,14 +32,32 @@ test("pipeline crawls only selected reranked candidates after reranking and hono
         durationMs: 3,
         attempts: 1
       };
-    }
+    },
+    cleanupCandidates: async () => ({
+      retained: [
+        {
+          candidateId: "result-2",
+          evidenceExcerpt: "Clean evidence.",
+          citationUrl: "https://example.com/server",
+          qualityScore: 0.9,
+          reason: "Clean enough."
+        }
+      ],
+      filtered: [],
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 1,
+        filteredSummary: { total: 0, byReason: {} }
+      }
+    })
   });
 
   const response = await pipeline({ query: "mcp runtime", n: 2 });
 
   assert.deepEqual(events, ["search", "rerank:result-1,result-2,result-3", "crawl:result-2"]);
   assert.deepEqual(crawledIds, ["result-2"]);
-  assert.deepEqual(response.crawlCandidates.map((candidate) => candidate.candidateId), ["result-2", "result-1"]);
+  assert.deepEqual(response.meta.debug, undefined);
   assert.equal(response.meta.crawling.attemptedCount, 1);
   assert.equal(response.meta.crawling.succeededCount, 1);
   assert.equal(response.meta.crawling.failedCount, 0);
@@ -76,7 +94,34 @@ test("pipeline retries transient crawl failures once and keeps failed crawls met
         durationMs: 2,
         attempts
       };
-    }
+    },
+    cleanupCandidates: async ({ candidates }) => ({
+      retained: candidates
+        .filter((candidate) => candidate.status === "success")
+        .map((candidate) => ({
+          candidateId: candidate.candidateId,
+          evidenceExcerpt: "Clean usable evidence.",
+          citationUrl: candidate.url,
+          qualityScore: 0.8,
+          reason: "Usable after crawl."
+        })),
+      filtered: candidates
+        .filter((candidate) => candidate.status === "failed")
+        .map((candidate) => ({
+          candidateId: candidate.candidateId,
+          reasonCode: "crawl_failed",
+          reason: "Crawl failed."
+        })),
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: candidates.filter((candidate) => candidate.status === "success").length,
+        filteredSummary: {
+          total: candidates.filter((candidate) => candidate.status === "failed").length,
+          byReason: { crawl_failed: candidates.filter((candidate) => candidate.status === "failed").length }
+        }
+      }
+    })
   });
 
   const response = await pipeline({ query: "mcp runtime", n: 2 });
@@ -96,7 +141,7 @@ test("pipeline retries transient crawl failures once and keeps failed crawls met
       { candidateId: "result-1", status: "success", attempts: 1 }
     ]
   );
-  assert.ok(!response.results.some((result) => result.candidateId === "result-2"));
+  assert.ok(!response.results.some((result) => result.url === "https://example.com/server"));
 });
 
 test("pipeline assembles clean evidence results without normal full-page markdown", async () => {

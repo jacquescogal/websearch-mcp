@@ -1,4 +1,5 @@
 import type { RuntimeConfig } from "../config.js";
+import { cleanupCandidates } from "./cleanup.js";
 import { classifyCrawlFailure, crawlWithCrawl4ai } from "./crawl4ai-client.js";
 import { createLocalSearchRateLimiter, createPrivacyRotationStore } from "./privacy-rotation.js";
 import { rerankCandidates, type RerankResult } from "./reranker.js";
@@ -6,6 +7,8 @@ import { searchSearxng } from "./searxng-client.js";
 import type {
   CrawlCandidate,
   CrawlCandidateExecutor,
+  CleanupCandidatesExecutor,
+  CleanupResult,
   CrawledCandidate,
   CrawlMetadata,
   CrawlMetadataCandidate,
@@ -29,6 +32,7 @@ export type SearchPipelineDependencies = {
   searchSearxng?: SearchExecutor;
   rerankCandidates?: RerankExecutor;
   crawlCandidate?: CrawlCandidateExecutor;
+  cleanupCandidates?: CleanupCandidatesExecutor;
   privacyRotation?: PrivacyRotationStore;
   localRateLimiter?: LocalRateLimiter;
 };
@@ -40,6 +44,9 @@ export function createSearchPipeline(
   const runSearch = dependencies.searchSearxng ?? searchSearxng;
   const runRerank = dependencies.rerankCandidates ?? rerankCandidates;
   const runCrawl = dependencies.crawlCandidate ?? ((candidate) => crawlWithCrawl4ai(config, candidate));
+  const runCleanup =
+    dependencies.cleanupCandidates ??
+    ((input) => cleanupCandidates({ query: input.query, candidates: input.candidates, config: input.config }));
   const privacyRotation = dependencies.privacyRotation ?? createPrivacyRotationStore(config);
   const localRateLimiter = dependencies.localRateLimiter ?? createLocalSearchRateLimiter(config);
 
@@ -65,18 +72,18 @@ export function createSearchPipeline(
       .slice(0, input.n);
     const crawlCandidates = selected.map((ranking) => toCrawlCandidate(ranking, candidatesById));
     const crawled = await crawlSelectedCandidates(crawlCandidates.slice(0, config.crawlMaxPages), runCrawl, config);
-    const successfulCrawlIds = new Set(
-      crawled.filter((candidate) => candidate.status === "success").map((candidate) => candidate.candidateId)
-    );
-    const results = selected
-      .filter((ranking) => successfulCrawlIds.has(ranking.candidateId))
-      .map((ranking) => toPipelineResult(ranking, candidatesById));
+    const cleanup = await runCleanup({
+      query: input.query,
+      candidates: crawled,
+      config
+    });
+    const results = cleanup.retained.map((retained) => toPipelineResult(retained, selected, candidatesById, crawled));
 
     return {
+      status: toPipelineStatus(results.length, input.n),
       query: input.query,
       count: results.length,
       results,
-      crawlCandidates,
       meta: {
         search: {
           upstream: "searxng",
@@ -84,7 +91,9 @@ export function createSearchPipeline(
           requestedCount: input.n
         },
         reranking: reranked.metadata,
-        crawling: toCrawlMetadata(crawled)
+        crawling: toCrawlMetadata(crawled),
+        cleanup: cleanup.metadata,
+        debug: toDebugMetadata(config, cleanup, crawled, crawlCandidates)
       }
     };
   };
@@ -193,20 +202,25 @@ function toCrawlMetadataCandidate(candidate: CrawledCandidate): CrawlMetadataCan
 }
 
 function toPipelineResult(
-  ranking: RerankedCandidate,
-  candidatesById: Map<string, SearchCandidate>
+  retained: CleanupResult["retained"][number],
+  selected: RerankedCandidate[],
+  candidatesById: Map<string, SearchCandidate>,
+  crawled: CrawledCandidate[]
 ): SearchPipelineResponse["results"][number] {
+  const ranking = requireRanking(selected, retained.candidateId);
   const candidate = requireCandidate(candidatesById, ranking.candidateId);
+  const crawledCandidate = requireCrawledCandidate(crawled, ranking.candidateId);
 
   return {
     rank: ranking.rank,
-    candidateId: candidate.candidateId,
     title: candidate.title,
     url: candidate.url,
     snippet: candidate.snippet,
+    evidenceExcerpt: retained.evidenceExcerpt,
+    citationUrl: retained.citationUrl,
     source: "searxng",
     score: ranking.score,
-    rankReason: ranking.reason
+    crawlStatus: crawledCandidate.status
   };
 }
 
@@ -231,6 +245,64 @@ function requireCandidate(candidatesById: Map<string, SearchCandidate>, candidat
     throw new Error(`Reranked candidate ${candidateId} was not found in SearXNG candidates`);
   }
   return candidate;
+}
+
+function requireRanking(selected: RerankedCandidate[], candidateId: string): RerankedCandidate {
+  const ranking = selected.find((item) => item.candidateId === candidateId);
+  if (!ranking) {
+    throw new Error(`Cleaned candidate ${candidateId} was not found in selected reranked candidates`);
+  }
+  return ranking;
+}
+
+function requireCrawledCandidate(candidates: CrawledCandidate[], candidateId: string): CrawledCandidate {
+  const candidate = candidates.find((item) => item.candidateId === candidateId);
+  if (!candidate) {
+    throw new Error(`Cleaned candidate ${candidateId} was not found in crawled candidates`);
+  }
+  return candidate;
+}
+
+function toPipelineStatus(resultCount: number, requestedCount: number): SearchPipelineResponse["status"] {
+  if (resultCount >= requestedCount) {
+    return "complete";
+  }
+  if (resultCount > 0) {
+    return "partial";
+  }
+  return "empty";
+}
+
+function toDebugMetadata(
+  config: RuntimeConfig,
+  cleanup: CleanupResult,
+  crawled: CrawledCandidate[],
+  crawlCandidates: CrawlCandidate[]
+): SearchPipelineResponse["meta"]["debug"] {
+  if (!config.debugMetadataEnabled) {
+    return undefined;
+  }
+
+  const retainedIds = new Set(cleanup.retained.map((item) => item.candidateId));
+  const cleanedContent = crawled
+    .filter((candidate) => retainedIds.has(candidate.candidateId))
+    .map((candidate) => {
+      const debugMarkdown = candidate.markdownWithCitations ?? candidate.markdown ?? "";
+      return {
+        candidateId: candidate.candidateId,
+        markdown: truncate(debugMarkdown, config.cleanDebugContentMaxChars)
+      };
+    });
+
+  return {
+    crawlCandidates,
+    filteredCandidates: cleanup.filtered.length > 0 ? cleanup.filtered : undefined,
+    cleanedContent
+  };
+}
+
+function truncate(value: string, maxChars: number): string {
+  return value.length > maxChars ? value.slice(0, maxChars) : value;
 }
 
 function sanitizeError(error: unknown): string {
