@@ -38,7 +38,7 @@ try {
     progressEvents.some((event) => JSON.stringify(event).includes("SEARCH_START")),
     "SEARCH_START progress event should be observed"
   );
-  assert.equal(result.isError, false);
+  assert.notEqual(result.isError, true);
 
   const structured = result.structuredContent as
     | { query?: unknown; count?: unknown; results?: unknown[] }

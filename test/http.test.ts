@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Server } from "node:http";
+import { request, type Server } from "node:http";
 import { test } from "node:test";
 
 import type { RuntimeConfig } from "../src/config.js";
@@ -31,17 +31,9 @@ test("GET /healthz returns service health", async () => {
 test("/mcp rejects unexpected Host header", async () => {
   const server = await listen();
   try {
-    const response = await fetch(`${server.url}/mcp`, {
-      method: "POST",
-      headers: {
-        Host: "evil.local",
-        Accept: "application/json",
-        "Content-Type": "application/json"
-      },
-      body: "{}"
-    });
+    const statusCode = await postWithHost(`${server.url}/mcp`, "evil.local");
 
-    assert.equal(response.status, 403);
+    assert.equal(statusCode, 403);
   } finally {
     await server.close();
   }
@@ -93,4 +85,28 @@ async function listen(): Promise<{
         });
       })
   };
+}
+
+async function postWithHost(url: string, host: string): Promise<number | undefined> {
+  return await new Promise((resolve, reject) => {
+    const req = request(
+      url,
+      {
+        method: "POST",
+        headers: {
+          Host: host,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "Content-Length": "2"
+        }
+      },
+      (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      }
+    );
+
+    req.on("error", reject);
+    req.end("{}");
+  });
 }
