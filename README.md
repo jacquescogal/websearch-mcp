@@ -92,6 +92,20 @@ Configured local search rate limits are enforced before outbound SearXNG calls. 
 
 Privacy rotation is local-only hourly rotation of the generation ID, session ID, cookie jar abstraction, cache namespace, user-agent profile, and bounded request timing. `WEBSEARCH_PRIVACY_MAX_DELAY_MS` caps the local delay at 1000 ms or less, and `WEBSEARCH_PRIVACY_USER_AGENTS` supplies the local user-agent profile list.
 
+## MCP Resources And Prompts
+
+MCP clients can inspect the stable v1 contract through static JSON resources:
+
+- `websearch://progress` documents the ordered progress enum, fixed `total: 6` sequence, `_meta` count fields, `SEARCH_COMPLETE`, and `SEARCH_FAILED`.
+- `websearch://prompts/rerank` documents the active rerank developer instructions, `WEBSEARCH_OPENAI_RERANK_MODEL`, reason codes, schema notes, and validation constraints.
+- `websearch://prompts/cleanup` documents the active cleanup developer instructions, `WEBSEARCH_OPENAI_NOISE_MODEL`, reason codes, schema notes, and validation constraints.
+
+The server also registers MCP prompt contracts named `rerank` and `cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
+
+Resource payloads are JSON objects with `schemaVersion: "v1"`. Human-readable fields use Markdown string values inside the JSON object. The resources and prompts describe only active runtime model prompts; there are no Phase 4 `search` or `crawl` prompt resources.
+
+The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. Prompt and resource contracts expose instructions and schema notes only; they do not expose API keys, raw query text, crawled page content, cleaned excerpts, or logs.
+
 ## Environment
 
 Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables are:

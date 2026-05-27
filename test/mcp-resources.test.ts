@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -45,7 +46,7 @@ test("progress resource documents stable final success and failure stages", asyn
     "SEARCH_FAILED"
   ]);
   assert.equal(payload.total, 6);
-  assert.match(payload.descriptionMarkdown, /does not bypass/i);
+  assert.match(String(payload.descriptionMarkdown), /does not bypass/i);
 });
 
 test("prompt resources derive active instructions and schema notes", async () => {
@@ -57,8 +58,8 @@ test("prompt resources derive active instructions and schema notes", async () =>
   assert.equal(rerank.modelEnvVar, "WEBSEARCH_OPENAI_RERANK_MODEL");
   assert.equal(rerank.developerInstructions, rerankDeveloperInstructions);
   assert.deepEqual(rerank.reasonCodes, ["duplicate", "irrelevant", "unsafe", "low_information", "search_artifact"]);
-  assert.match(rerank.schemaNotesMarkdown, /selected/i);
-  assert.match(rerank.validationConstraintsMarkdown, /candidate IDs/i);
+  assert.match(String(rerank.schemaNotesMarkdown), /selected/i);
+  assert.match(String(rerank.validationConstraintsMarkdown), /candidate IDs/i);
 
   assert.equal(cleanup.schemaVersion, "v1");
   assert.equal(cleanup.modelEnvVar, "WEBSEARCH_OPENAI_NOISE_MODEL");
@@ -73,12 +74,25 @@ test("prompt resources derive active instructions and schema notes", async () =>
     "crawl_failed",
     "cleanup_failed"
   ]);
-  assert.match(cleanup.schemaNotesMarkdown, /retained/i);
-  assert.match(cleanup.validationConstraintsMarkdown, /citation URL/i);
+  assert.match(String(cleanup.schemaNotesMarkdown), /retained/i);
+  assert.match(String(cleanup.validationConstraintsMarkdown), /citation URL/i);
 
   assert.equal(serialized.includes("websearch://prompts/search"), false);
   assert.equal(serialized.includes("websearch://prompts/crawl"), false);
   assert.match(serialized, /does not bypass/i);
+});
+
+test("README documents MCP resources, prompts, and safety boundary", () => {
+  const readme = readFileSync("README.md", "utf8");
+
+  assert.match(readme, /^## MCP Resources And Prompts$/m);
+  assert.match(readme, /websearch:\/\/progress/);
+  assert.match(readme, /websearch:\/\/prompts\/rerank/);
+  assert.match(readme, /websearch:\/\/prompts\/cleanup/);
+  assert.match(readme, /prompt contracts named `rerank` and `cleanup`/);
+  assert.match(readme, /not a proxy and does not bypass/i);
+  assert.equal(readme.includes("websearch://prompts/search"), false);
+  assert.equal(readme.includes("websearch://prompts/crawl"), false);
 });
 
 function registerResources(): RegisteredResource[] {
