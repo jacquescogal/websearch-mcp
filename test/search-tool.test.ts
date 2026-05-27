@@ -842,6 +842,49 @@ function candidates(): SearchCandidate[] {
   ];
 }
 
+function reranked() {
+  const selected = [
+    {
+      candidateId: "result-2",
+      rank: 1,
+      score: 0.95,
+      reason: "Best direct evidence.",
+      evidence: ["direct evidence"]
+    },
+    {
+      candidateId: "result-1",
+      rank: 2,
+      score: 0.75,
+      reason: "Relevant supporting evidence.",
+      evidence: ["supporting evidence"]
+    }
+  ];
+
+  return {
+    selected,
+    rejected: [
+      {
+        candidateId: "result-3",
+        reasonCode: "search_artifact" as const,
+        reason: "Search-result artifact."
+      }
+    ],
+    metadata: {
+      status: "ranked" as const,
+      model: "gpt-5.4-mini-test",
+      candidateCount: 3,
+      selected,
+      rejected: [
+        {
+          candidateId: "result-3",
+          reasonCode: "search_artifact" as const,
+          reason: "Search-result artifact."
+        }
+      ]
+    }
+  };
+}
+
 test("does not emit SEARCH_START when progress token is absent", async () => {
   const notifications: unknown[] = [];
 

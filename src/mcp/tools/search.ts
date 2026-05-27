@@ -4,7 +4,9 @@ import { z } from "zod";
 import type { RuntimeConfig } from "../../config.js";
 import { createSearchPipeline } from "../../search/pipeline.js";
 import type { SearchInput, SearchPipeline } from "../../search/types.js";
-import { notifySearchStart } from "../progress.js";
+import { toMcpSearchError } from "../errors.js";
+import { createSearchProgressReporter, notifySearchStart } from "../progress.js";
+import { searchOutputSchema } from "./search-contract.js";
 
 export { notifySearchStart } from "../progress.js";
 export type { SearchInput } from "../../search/types.js";
@@ -39,21 +41,47 @@ export function registerSearchTool(
     {
       title: "Search",
       description: "Search the web through the configured local SearXNG service.",
-      inputSchema
+      inputSchema,
+      outputSchema: searchOutputSchema
     },
     async (input, extra) => {
-      await notifySearchStart(extra);
-      const response = await pipeline(input);
+      const progress = createSearchProgressReporter(extra);
 
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(response)
-          }
-        ],
-        structuredContent: response
-      };
+      try {
+        await progress.notifyStart();
+        const response = await pipeline(input, {
+          onProgress: progress.onProgress
+        });
+        await progress.notifyComplete({
+          status: response.status,
+          counts: response.meta.counts
+        });
+
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(response)
+            }
+          ],
+          structuredContent: response
+        };
+      } catch (error) {
+        const mcpError = toMcpSearchError(error, "unknown");
+        const data = mcpError.data as {
+          errorCode: string;
+          stage: string;
+          retryable: boolean;
+          safeMessage: string;
+        };
+        await progress.notifyFailed({
+          failedStage: data.stage,
+          errorCode: data.errorCode,
+          retryable: data.retryable,
+          safeMessage: data.safeMessage
+        });
+        throw mcpError;
+      }
     }
   );
 }

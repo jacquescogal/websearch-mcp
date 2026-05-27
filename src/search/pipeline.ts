@@ -19,6 +19,7 @@ import type {
   SearchCandidate,
   SearchInput,
   SearchPipeline,
+  SearchPipelineProgressEvent,
   SearchPipelineResponse
 } from "./types.js";
 
@@ -51,7 +52,10 @@ export function createSearchPipeline(
   const privacyRotation = dependencies.privacyRotation ?? createPrivacyRotationStore(config);
   const localRateLimiter = dependencies.localRateLimiter ?? createLocalSearchRateLimiter(config);
 
-  return async (input) => {
+  return async (input, context) => {
+    const notifyProgress = async (event: SearchPipelineProgressEvent) => {
+      await context?.onProgress?.(event);
+    };
     const candidateLimit = Math.max(input.n, config.maxResults);
     const cappedLimit = Math.min(candidateLimit, config.rerankCandidateLimit);
     const privacy = privacyRotation.current();
@@ -61,10 +65,25 @@ export function createSearchPipeline(
       limit: cappedLimit,
       privacy
     });
+    await notifyProgress({
+      stage: "SEARCH_RESULTS",
+      counts: {
+        requested: input.n,
+        searched: candidates.length
+      }
+    });
     const reranked = await runRerank({
       query: input.query,
       candidates,
       config
+    });
+    await notifyProgress({
+      stage: "RERANK_COMPLETE",
+      counts: {
+        requested: input.n,
+        searched: candidates.length,
+        rerankedSelected: reranked.selected.length
+      }
     });
     const candidatesById = new Map(candidates.map((candidate) => [candidate.candidateId, candidate]));
     const selectedPool = reranked.selected
@@ -80,9 +99,27 @@ export function createSearchPipeline(
       crawlCandidates,
       config
     }, runCrawl, runCleanup);
-
-    return {
-      status: toPipelineStatus(assembly.results.length, input.n),
+    const counts = toCounts({
+      requestedCount: input.n,
+      returnedCount: assembly.results.length,
+      searchedCount: candidates.length,
+      rerankedSelectedCount: selectedPool.length,
+      crawled: assembly.crawled,
+      cleanup: assembly.cleanup,
+      fallbackCrawledCount: assembly.fallbackCrawledCount
+    });
+    await notifyProgress({
+      stage: "CRAWL_COMPLETE",
+      counts
+    });
+    await notifyProgress({
+      stage: "CLEANUP_COMPLETE",
+      counts
+    });
+    const status = toPipelineStatus(assembly.results.length, input.n);
+    const response: SearchPipelineResponse = {
+      schemaVersion: "v1",
+      status,
       query: input.query,
       count: assembly.results.length,
       results: assembly.results,
@@ -95,18 +132,17 @@ export function createSearchPipeline(
         reranking: reranked.metadata,
         crawling: toCrawlMetadata(assembly.crawled),
         cleanup: assembly.cleanup.metadata,
-        counts: toCounts({
-          requestedCount: input.n,
-          returnedCount: assembly.results.length,
-          searchedCount: candidates.length,
-          rerankedSelectedCount: selectedPool.length,
-          crawled: assembly.crawled,
-          cleanup: assembly.cleanup,
-          fallbackCrawledCount: assembly.fallbackCrawledCount
-        }),
+        counts,
         debug: toDebugMetadata(config, assembly.cleanup, assembly.crawled, crawlCandidates)
       }
     };
+    await notifyProgress({
+      stage: "SEARCH_COMPLETE",
+      status,
+      counts
+    });
+
+    return response;
   };
 }
 

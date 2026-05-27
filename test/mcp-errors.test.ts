@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 
-import { toMcpSearchError, WebsearchErrorCode } from "../src/mcp/errors.js";
+import { toMcpSearchError, WebsearchErrorCode, type WebsearchErrorData } from "../src/mcp/errors.js";
 import { CleanupConfigurationError, CleanupModelError } from "../src/search/cleanup.js";
 import { RerankConfigurationError, RerankModelError } from "../src/search/reranker.js";
 
@@ -56,17 +56,18 @@ test("maps known search failures to stable safe MCP error data", () => {
 
 test("unknown search failures use a safe fallback message", () => {
   const mapped = toMcpSearchError(new Error("raw provider message for https://example.com/private"), "search");
+  const data = mapped.data as WebsearchErrorData;
 
-  assert.equal(mapped.data.errorCode, WebsearchErrorCode.UnknownSearchError);
-  assert.equal(mapped.data.stage, "search");
-  assert.equal(mapped.data.retryable, false);
-  assert.equal(mapped.data.safeMessage, "Search failed before results could be returned.");
+  assert.equal(data.errorCode, WebsearchErrorCode.UnknownSearchError);
+  assert.equal(data.stage, "search");
+  assert.equal(data.retryable, false);
+  assert.equal(data.safeMessage, "Search failed before results could be returned.");
 });
 
 function assertSafeMessage(data: unknown): string {
   assert.ok(data && typeof data === "object");
-  const safeMessage = (data as { safeMessage?: unknown }).safeMessage;
-  assert.equal(typeof safeMessage, "string");
+  const safeMessage = (data as Partial<WebsearchErrorData>).safeMessage;
+  assert.ok(typeof safeMessage === "string");
   assert.equal(safeMessage.includes("OPENAI_API_KEY"), false);
   assert.equal(safeMessage.includes("sk-test-secret"), false);
   assert.equal(safeMessage.includes("https://example.com/private"), false);

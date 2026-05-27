@@ -182,6 +182,7 @@ export type SearchPipelineCounts = {
 };
 
 export type SearchPipelineResponse = {
+  schemaVersion: "v1";
   status: SearchPipelineStatus;
   query: string;
   count: number;
@@ -200,7 +201,24 @@ export type SearchPipelineResponse = {
   };
 };
 
-export type SearchPipeline = (input: SearchInput) => Promise<SearchPipelineResponse>;
+export type SearchPipelineProgressStage =
+  | "SEARCH_RESULTS"
+  | "RERANK_COMPLETE"
+  | "CRAWL_COMPLETE"
+  | "CLEANUP_COMPLETE"
+  | "SEARCH_COMPLETE";
+
+export type SearchPipelineProgressEvent = {
+  stage: SearchPipelineProgressStage;
+  status?: SearchPipelineStatus;
+  counts?: Partial<SearchPipelineCounts>;
+};
+
+export type SearchPipelineContext = {
+  onProgress?: (event: SearchPipelineProgressEvent) => void | Promise<void>;
+};
+
+export type SearchPipeline = (input: SearchInput, context?: SearchPipelineContext) => Promise<SearchPipelineResponse>;
 
 export type PrivacyRotationState = {
   bucket: number;
