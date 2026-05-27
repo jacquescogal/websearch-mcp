@@ -25,18 +25,52 @@ export type SearchPipelineResult = {
   url: string;
   snippet: string;
   source: "searxng";
+  score?: number;
+  rankReason?: string;
+};
+
+export type RerankedCandidate = {
+  candidateId: string;
+  rank: number;
+  score: number;
+  reason: string;
+  evidence: string[];
+};
+
+export type RejectedCandidate = {
+  candidateId: string;
+  reasonCode: "duplicate" | "irrelevant" | "unsafe" | "low_information" | "search_artifact";
+  reason: string;
+};
+
+export type RerankMetadata = {
+  status: "ranked";
+  model: string;
+  candidateCount: number;
+  selected: RerankedCandidate[];
+  rejected: RejectedCandidate[];
+};
+
+export type CrawlCandidate = {
+  candidateId: string;
+  url: string;
+  title: string;
+  rank: number;
+  score: number;
 };
 
 export type SearchPipelineResponse = {
   query: string;
   count: number;
   results: SearchPipelineResult[];
+  crawlCandidates: CrawlCandidate[];
   meta: {
     search: {
       upstream: "searxng";
       candidateCount: number;
       requestedCount: number;
     };
+    reranking: RerankMetadata;
   };
 };
 

@@ -88,7 +88,18 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
         title: "MCP runtime",
         url: "https://example.com/mcp-runtime",
         snippet: "A result returned by the injected pipeline.",
-        source: "searxng"
+        source: "searxng",
+        score: 0.93,
+        rankReason: "Directly answers the query."
+      }
+    ],
+    crawlCandidates: [
+      {
+        candidateId: "result-1",
+        url: "https://example.com/mcp-runtime",
+        title: "MCP runtime",
+        rank: 1,
+        score: 0.93
       }
     ],
     meta: {
@@ -96,6 +107,27 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
         upstream: "searxng",
         candidateCount: 1,
         requestedCount: 2
+      },
+      reranking: {
+        status: "ranked",
+        model: "gpt-5.4-mini-test",
+        candidateCount: 2,
+        selected: [
+          {
+            candidateId: "result-1",
+            rank: 1,
+            score: 0.93,
+            reason: "Directly answers the query.",
+            evidence: ["MCP runtime"]
+          }
+        ],
+        rejected: [
+          {
+            candidateId: "result-2",
+            reasonCode: "irrelevant",
+            reason: "Not about MCP runtime."
+          }
+        ]
       }
     }
   };
@@ -150,6 +182,13 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
   assert.deepEqual(calls, [{ query: "mcp runtime", n: 2 }]);
   assert.deepEqual(result.structuredContent, response);
   assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), response);
+  assert.deepEqual(
+    response.crawlCandidates.map((candidate) => candidate.candidateId),
+    ["result-1"]
+  );
+  assert.ok(!response.crawlCandidates.some((candidate) => candidate.candidateId === "result-2"));
+  assert.equal(response.meta.reranking.selected[0]?.candidateId, "result-1");
+  assert.equal(response.meta.reranking.rejected[0]?.candidateId, "result-2");
   assert.deepEqual(notifications[0], {
     method: "notifications/progress",
     params: {
