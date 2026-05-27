@@ -17,22 +17,25 @@ Return the most relevant, low-noise web evidence to MCP clients with transparent
 - [x] Phase 1 validated a Docker-launched Streamable HTTP MCP runtime with `/healthz`, `/mcp`, a deterministic `search` tool, `SEARCH_START` progress, clean-checkout smoke verification, and no external service dependency.
 - [x] Phase 1 validated the v1 result-count contract for the local stub path: default `n=5`, configurable `WEBSEARCH_MAX_RESULTS`, and hard cap of 20.
 - [x] Phase 1 validated local runtime documentation for host clients and Compose-network clients without Codex-specific server assumptions.
+- [x] Phase 2 validated SearXNG-backed web search with hard-forced `safesearch=2`, JSON output, default `n=5`, and v1 cap `n=20`.
+- [x] Phase 2 validated OpenAI structured reranking before crawl candidate selection, including selected/rejected metadata and no original-order fallback.
+- [x] Phase 2 validated local hourly privacy rotation for session, cookie, user-agent, cache, timing, and rate-limit state within the Docker development stack.
 
 ### Active
 
 - [ ] Provide an MCP server that exposes web search and webpage scraping capabilities to Codex and other local MCP clients.
 - [ ] Run locally through Docker so the server, SearXNG, crawl4ai dependencies, and development services are easy to start and reuse across projects.
-- [ ] Use SearXNG for web search with `safesearch=2` enforced by default.
+- [x] Use SearXNG for web search with `safesearch=2` enforced by default.
 - [ ] Use crawl4ai to fetch and scrape the selected result pages after ranking.
-- [ ] Default search result count to `n=5`, allow clients to configure `n`, and cap requests at a configurable maximum of 20 for v1.
-- [ ] Rank raw search results before scraping so crawl4ai only processes the most promising candidates.
+- [x] Default search result count to `n=5`, allow clients to configure `n`, and cap requests at a configurable maximum of 20 for v1.
+- [x] Rank raw search results before scraping so crawl4ai only processes the most promising candidates.
 - [ ] Use OpenAI GPT-5.4 mini-class models for reranking and noise-removal decisions, with model identifiers kept configurable.
 - [ ] Remove noisy, low-value, duplicate, irrelevant, unsafe, or search-result-artifact content before returning final results.
 - [ ] Send progress tokens to MCP clients throughout the request lifecycle so clients can surface Server-Sent Events or other UI progress indicators.
 - [ ] Expose a resource that documents every progress enum, its meaning, and its expected ordering.
 - [ ] Provide prompt template resources or endpoints where useful for search, reranking, scraping, and noise reduction.
-- [ ] Support privacy rotation for v1 through local rotation of SearXNG and crawler session identifiers, cookies, user agents, cache state, request timing, and optional container network identity controls.
-- [ ] Keep privacy rotation respectful of rate limits, robots directives where applicable, service terms, and operational safety.
+- [x] Support privacy rotation for v1 through local rotation of SearXNG and crawler session identifiers, cookies, user agents, cache state, request timing, and optional container network identity controls.
+- [x] Keep privacy rotation respectful of rate limits, robots directives where applicable, service terms, and operational safety.
 - [ ] Design the pipeline for performance through bounded concurrency, timeouts, caching where appropriate, streaming progress, and clear limits on expensive model or crawl work.
 
 ### Out of Scope
@@ -81,14 +84,14 @@ The user clarified privacy rotation as local rotation for v1. This means rotatin
 |----------|-----------|---------|
 | Build an MCP server rather than a standalone CLI or web app | The core consumer is Codex and other local MCP clients | - Pending |
 | Use Docker for local launch | Local projects need a repeatable, isolated stack | Phase 1 validated Docker Compose startup, localhost binding, health check, and MCP smoke verification |
-| Use SearXNG for search | User explicitly selected SearXNG and it supports configurable engines and safe-search behavior | - Pending |
-| Enforce `safesearch=2` | User explicitly required strict safe search for search queries | - Pending |
+| Use SearXNG for search | User explicitly selected SearXNG and it supports configurable engines and safe-search behavior | Phase 2 validated local SearXNG JSON search through Docker Compose |
+| Enforce `safesearch=2` | User explicitly required strict safe search for search queries | Phase 2 hard-forces `safesearch=2` in the SearXNG client with no downgrade config |
 | Use crawl4ai for scraping | User explicitly selected crawl4ai for website scraping | - Pending |
-| Rerank before crawling | Crawling is expensive; ranking first keeps the crawl set small and relevant | - Pending |
+| Rerank before crawling | Crawling is expensive; ranking first keeps the crawl set small and relevant | Phase 2 validates selected-only crawl candidates from OpenAI reranking metadata |
 | Run noise reduction after crawling | Search result snippets are insufficient for final cleanup; cleaned page content is the right input | - Pending |
 | Default `n=5`, max `n=20` | Keeps local development fast and protects model/crawl budget while allowing client control | Phase 1 validated default `n=5`, configurable max, and hard cap of 20 in the deterministic stub |
 | Expose progress enum documentation as an MCP resource | Clients need a stable contract for UI progress and SSE mapping | - Pending |
-| Scope privacy rotation to local identifiers for v1 | Reduces result personalization without building proxy or abuse-oriented infrastructure | - Pending |
+| Scope privacy rotation to local identifiers for v1 | Reduces result personalization without building proxy or abuse-oriented infrastructure | Phase 2 validates hourly local rotation and rate-limit enforcement without proxy/evasion behavior |
 | Keep prompt templates exposed as resources where useful | MCP clients and developers benefit from inspectable prompts and override points | - Pending |
 
 ## Evolution
@@ -97,7 +100,7 @@ This document evolves at phase transitions and milestone boundaries.
 
 ## Current State
 
-Phase 1 is complete. The repository now has a Node.js 24 TypeScript MCP service that runs locally and through Docker Compose. It exposes Streamable HTTP at `/mcp`, a non-MCP health endpoint at `/healthz`, and a deterministic `search` tool that validates `query` and optional `n`, emits `SEARCH_START` when progress is requested, and avoids real SearXNG, crawl4ai, and OpenAI calls until later phases.
+Phase 2 is complete. The repository now has a Node.js 24 TypeScript MCP service that runs locally and through Docker Compose. It exposes Streamable HTTP at `/mcp`, a non-MCP health endpoint at `/healthz`, and a SearXNG-backed `search` tool that validates `query` and optional `n`, emits `SEARCH_START`, enforces strict safe search, applies local privacy rotation, reranks raw candidates with configurable OpenAI structured outputs, and returns selected crawl candidates plus selected/rejected ranking metadata. Phase 3 adds crawl4ai page scraping, post-crawl noise reduction, and final result assembly.
 
 **After each phase transition** (via `$gsd-transition`):
 1. Requirements invalidated? Move to Out of Scope with reason.
@@ -113,4 +116,4 @@ Phase 1 is complete. The repository now has a Node.js 24 TypeScript MCP service 
 4. Update Context with current state.
 
 ---
-*Last updated: 2026-05-27 after Phase 1 completion*
+*Last updated: 2026-05-27 after Phase 2 completion*
