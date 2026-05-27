@@ -18,3 +18,21 @@ test("Compose passes active Phase 2 runtime environment into the MCP server", ()
     assert.match(compose, new RegExp(`\\b${variable}:`), `${variable} should be passed through to mcp-server`);
   }
 });
+
+test("Compose wires active crawl4ai service and crawl environment", () => {
+  assert.match(compose, /^\s+crawl4ai:/m);
+  assert.match(compose, /unclecode\/crawl4ai:/);
+  assert.match(compose, /expose:\s*\n\s+- "11235"/);
+  assert.doesNotMatch(compose, /crawl4ai:[\s\S]*ports:/);
+
+  for (const variable of [
+    "WEBSEARCH_CRAWL4AI_URL",
+    "WEBSEARCH_CRAWL_TIMEOUT_MS",
+    "WEBSEARCH_CRAWL_CONCURRENCY",
+    "WEBSEARCH_CRAWL_MAX_PAGES"
+  ]) {
+    assert.match(compose, new RegExp(`\\b${variable}:`), `${variable} should be passed through to mcp-server`);
+  }
+
+  assert.match(compose, /WEBSEARCH_CRAWL4AI_URL: "\$\{WEBSEARCH_CRAWL4AI_URL:-http:\/\/crawl4ai:11235\}"/);
+});

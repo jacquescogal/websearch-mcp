@@ -98,6 +98,43 @@ test("OpenAI rerank timeout and max output token config must be positive", () =>
   );
 });
 
+test("crawl4ai config loads active defaults and validates crawl bounds", () => {
+  const config = loadConfig({});
+
+  assert.equal(config.crawl4aiUrl, "http://crawl4ai:11235/");
+  assert.equal(config.crawlTimeoutMs, 20000);
+  assert.equal(config.crawlConcurrency, 3);
+  assert.equal(config.crawlMaxPages, 5);
+
+  assert.equal(
+    loadConfig({
+      WEBSEARCH_CRAWL4AI_URL: "http://localhost:11235",
+      WEBSEARCH_CRAWL_TIMEOUT_MS: "15000",
+      WEBSEARCH_CRAWL_CONCURRENCY: "2",
+      WEBSEARCH_CRAWL_MAX_PAGES: "10",
+      WEBSEARCH_RERANK_CANDIDATES: "10",
+      WEBSEARCH_MAX_RESULTS: "10"
+    }).crawlMaxPages,
+    10
+  );
+});
+
+test("crawl4ai config rejects invalid URLs and unsafe bounds", () => {
+  assert.throws(() => loadConfig({ WEBSEARCH_CRAWL4AI_URL: "ftp://crawl4ai" }), /WEBSEARCH_CRAWL4AI_URL/);
+  assert.throws(() => loadConfig({ WEBSEARCH_CRAWL_TIMEOUT_MS: "0" }), /WEBSEARCH_CRAWL_TIMEOUT_MS/);
+  assert.throws(() => loadConfig({ WEBSEARCH_CRAWL_CONCURRENCY: "0" }), /WEBSEARCH_CRAWL_CONCURRENCY/);
+  assert.throws(() => loadConfig({ WEBSEARCH_CRAWL_MAX_PAGES: "0" }), /WEBSEARCH_CRAWL_MAX_PAGES/);
+  assert.throws(
+    () =>
+      loadConfig({
+        WEBSEARCH_RERANK_CANDIDATES: "5",
+        WEBSEARCH_MAX_RESULTS: "5",
+        WEBSEARCH_CRAWL_MAX_PAGES: "6"
+      }),
+    /WEBSEARCH_CRAWL_MAX_PAGES.*WEBSEARCH_RERANK_CANDIDATES/
+  );
+});
+
 test("privacy timing and search rate-limit config loads bounded defaults", () => {
   const config = loadConfig({});
 
@@ -224,7 +261,11 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
       privacyMaxDelayMs: 250,
       privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
       searchRateLimitPerMinute: 60,
-      searchRateLimitBurst: 10
+      searchRateLimitBurst: 10,
+      crawl4aiUrl: "http://crawl4ai:11235",
+      crawlTimeoutMs: 20000,
+      crawlConcurrency: 3,
+      crawlMaxPages: 5
     },
     pipeline
   );
@@ -464,7 +505,11 @@ function config() {
     privacyMaxDelayMs: 250,
     privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
     searchRateLimitPerMinute: 60,
-    searchRateLimitBurst: 10
+    searchRateLimitBurst: 10,
+    crawl4aiUrl: "http://crawl4ai:11235",
+    crawlTimeoutMs: 20000,
+    crawlConcurrency: 3,
+    crawlMaxPages: 5
   };
 }
 
