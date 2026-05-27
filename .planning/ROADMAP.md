@@ -26,7 +26,7 @@ The roadmap builds a usable local MCP server in four phases. Each phase keeps th
 4. The server emits `SEARCH_START` before processing the stubbed request.
 5. Local development commands and environment variables are documented well enough to run from a clean checkout.
 
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 **Wave 1**
 
@@ -34,7 +34,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 01-02-PLAN.md — Add Docker Compose runtime, env example, README, and Dockerized health/smoke verification.
+- [x] 01-02-PLAN.md — Add Docker Compose runtime, env example, README, and Dockerized health/smoke verification.
 
 **UI hint:** no
 

@@ -17,7 +17,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Local Runtime
 
-- [ ] **RUN-01**: Developer can start the MCP server and required local services with Docker Compose.
+- [x] **RUN-01**: Developer can start the MCP server and required local services with Docker Compose.
 - [x] **RUN-02**: Developer can configure SearXNG URL, crawl settings, OpenAI model IDs, API keys, result limits, timeouts, and concurrency through environment variables.
 - [x] **RUN-03**: Developer can run the server locally without a hosted SaaS dependency beyond configured upstream APIs.
 - [x] **RUN-04**: Developer can connect Codex or another local MCP client to the running server using documented configuration.
@@ -111,7 +111,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MCP-03 | Phase 4 | Pending |
 | MCP-04 | Phase 4 | Pending |
 | MCP-05 | Phase 4 | Pending |
-| RUN-01 | Phase 1 | Pending |
+| RUN-01 | Phase 1 | Complete |
 | RUN-02 | Phase 1 | Complete |
 | RUN-03 | Phase 1 | Complete |
 | RUN-04 | Phase 1 | Complete |
