@@ -12,6 +12,10 @@ services:
       WEBSEARCH_SEARXNG_URL: "${WEBSEARCH_SEARXNG_URL:-http://searxng:8080}"
       WEBSEARCH_SEARCH_TIMEOUT_MS: "${WEBSEARCH_SEARCH_TIMEOUT_MS:-10000}"
       WEBSEARCH_RERANK_CANDIDATES: "${WEBSEARCH_RERANK_CANDIDATES:-20}"
+      WEBSEARCH_CRAWL4AI_URL: "${WEBSEARCH_CRAWL4AI_URL:-http://crawl4ai:11235}"
+      WEBSEARCH_CRAWL_TIMEOUT_MS: "${WEBSEARCH_CRAWL_TIMEOUT_MS:-20000}"
+      WEBSEARCH_CRAWL_CONCURRENCY: "${WEBSEARCH_CRAWL_CONCURRENCY:-3}"
+      WEBSEARCH_CRAWL_MAX_PAGES: "${WEBSEARCH_CRAWL_MAX_PAGES:-5}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       WEBSEARCH_OPENAI_RERANK_MODEL: "${WEBSEARCH_OPENAI_RERANK_MODEL:-}"
       WEBSEARCH_OPENAI_TIMEOUT_MS: "${WEBSEARCH_OPENAI_TIMEOUT_MS:-30000}"
@@ -22,6 +26,7 @@ services:
       WEBSEARCH_PRIVACY_USER_AGENTS: "${WEBSEARCH_PRIVACY_USER_AGENTS:-WebsearchMCP/1.0 LocalResearch,WebsearchMCP/1.0 LocalDocs}"
     depends_on:
       - searxng
+      - crawl4ai
     ports:
       - "${WEBSEARCH_BIND_HOST:-127.0.0.1}:${WEBSEARCH_MCP_PORT:-3000}:3000"
     healthcheck:
@@ -43,3 +48,9 @@ services:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     expose:
       - "8080"
+
+  crawl4ai:
+    image: docker.io/unclecode/crawl4ai:latest
+    shm_size: "1g"
+    expose:
+      - "11235"

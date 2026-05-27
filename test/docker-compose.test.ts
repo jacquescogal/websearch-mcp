@@ -23,7 +23,8 @@ test("Compose wires active crawl4ai service and crawl environment", () => {
   assert.match(compose, /^\s+crawl4ai:/m);
   assert.match(compose, /unclecode\/crawl4ai:/);
   assert.match(compose, /expose:\s*\n\s+- "11235"/);
-  assert.doesNotMatch(compose, /crawl4ai:[\s\S]*ports:/);
+  const crawl4aiSection = compose.slice(compose.indexOf("  crawl4ai:"));
+  assert.doesNotMatch(crawl4aiSection, /^\s+ports:/m);
 
   for (const variable of [
     "WEBSEARCH_CRAWL4AI_URL",
