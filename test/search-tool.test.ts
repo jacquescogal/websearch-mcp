@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+
 import { loadConfig } from "../src/config.js";
 import {
-  buildSearchResponse,
   createSearchInputSchema,
-  notifySearchStart
+  notifySearchStart,
+  registerSearchTool
 } from "../src/mcp/tools/search.js";
+import type { SearchInput, SearchPipeline, SearchPipelineResponse } from "../src/search/types.js";
 
 const schema = createSearchInputSchema({
   defaultResults: 5,
@@ -33,23 +36,130 @@ test("rejects n above the configured maximum", () => {
   assert.throws(() => schema.parse({ query: "mcp runtime", n: 21 }), /20/);
 });
 
+test("accepts n at the hard v1 cap when configured maximum is twenty", () => {
+  const capSchema = createSearchInputSchema({
+    defaultResults: 5,
+    maxResults: 20
+  });
+
+  const parsed = capSchema.parse({ query: "mcp runtime", n: 20 });
+
+  assert.equal(parsed.n, 20);
+});
+
 test("rejects configured max results above the hard v1 cap", () => {
   assert.throws(() => loadConfig({ WEBSEARCH_MAX_RESULTS: "21" }), /cannot exceed 20/);
 });
 
-test("builds deterministic structured search output", () => {
-  const response = buildSearchResponse({ query: "mcp runtime", n: 2 });
+test("WEBSEARCH_RERANK_CANDIDATES defaults to twenty", () => {
+  const config = loadConfig({});
 
-  assert.equal(response.query, "mcp runtime");
-  assert.equal(response.count, 2);
-  assert.equal(response.results.length, 2);
-  assert.deepEqual(
-    response.results.map((result) => result.rank),
-    [1, 2]
+  assert.equal(config.rerankCandidateLimit, 20);
+});
+
+test("WEBSEARCH_RERANK_CANDIDATES accepts values at or above WEBSEARCH_MAX_RESULTS", () => {
+  const config = loadConfig({
+    WEBSEARCH_MAX_RESULTS: "20",
+    WEBSEARCH_RERANK_CANDIDATES: "25"
+  });
+
+  assert.equal(config.rerankCandidateLimit, 25);
+});
+
+test("WEBSEARCH_RERANK_CANDIDATES cannot undercut WEBSEARCH_MAX_RESULTS", () => {
+  assert.throws(
+    () =>
+      loadConfig({
+        WEBSEARCH_MAX_RESULTS: "20",
+        WEBSEARCH_RERANK_CANDIDATES: "10"
+      }),
+    /WEBSEARCH_RERANK_CANDIDATES.*WEBSEARCH_MAX_RESULTS/
   );
-  assert.equal(response.results[0]?.title, "Deterministic result 1 for mcp runtime");
-  assert.equal(response.results[0]?.url, "https://example.local/search/mcp-runtime/1");
-  assert.equal(response.meta.upstream, "none");
+});
+
+test("search tool emits SEARCH_START then delegates to the injected pipeline", async () => {
+  const response: SearchPipelineResponse = {
+    query: "mcp runtime",
+    count: 2,
+    results: [
+      {
+        rank: 1,
+        candidateId: "result-1",
+        title: "MCP runtime",
+        url: "https://example.com/mcp-runtime",
+        snippet: "A result returned by the injected pipeline.",
+        source: "searxng"
+      }
+    ],
+    meta: {
+      search: {
+        upstream: "searxng",
+        candidateCount: 1,
+        requestedCount: 2
+      }
+    }
+  };
+  const calls: SearchInput[] = [];
+  const pipeline: SearchPipeline = async (input) => {
+    calls.push(input);
+    return response;
+  };
+  const notifications: unknown[] = [];
+  let handler:
+    | ((
+        input: SearchInput,
+        extra: {
+          _meta?: { progressToken?: string | number };
+          sendNotification: (notification: unknown) => Promise<void>;
+        }
+      ) => Promise<{ content: Array<{ type: "text"; text: string }>; structuredContent: unknown }>)
+    | undefined;
+  const server = {
+    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+      handler = registeredHandler;
+    }
+  } as unknown as McpServer;
+
+  registerSearchTool(
+    server,
+    {
+      host: "127.0.0.1",
+      port: 0,
+      defaultResults: 5,
+      maxResults: 20,
+      allowedHosts: ["127.0.0.1"],
+      allowedOrigins: ["http://127.0.0.1"],
+      searxngUrl: "http://searxng:8080",
+      searchTimeoutMs: 10000,
+      rerankCandidateLimit: 20
+    },
+    pipeline
+  );
+
+  assert.ok(handler);
+  const result = await handler(
+    { query: "mcp runtime", n: 2 },
+    {
+      _meta: { progressToken: "search-1" },
+      sendNotification: async (notification: unknown) => {
+        notifications.push(notification);
+      }
+    }
+  );
+
+  assert.deepEqual(calls, [{ query: "mcp runtime", n: 2 }]);
+  assert.deepEqual(result.structuredContent, response);
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), response);
+  assert.deepEqual(notifications[0], {
+    method: "notifications/progress",
+    params: {
+      progressToken: "search-1",
+      progress: 1,
+      total: 1,
+      message: "SEARCH_START",
+      _meta: { stage: "SEARCH_START" }
+    }
+  });
 });
 
 test("emits SEARCH_START once when a progress token is present", async () => {
