@@ -71,7 +71,7 @@ Plans:
 
 ### Phase 3: Crawl, Noise Reduction, and Result Assembly
 
-**Goal:** As a local MCP client, I want to crawl only the top reranked search candidates and receive cleaned result content, so that I can use relevant web evidence without manually opening noisy pages.
+**Goal:** As a local MCP agent client, I want to call the MCP server and receive n relevant, clean search results, so that I can use web evidence without manually crawling or filtering pages.
 **Mode:** mvp
 
 **Requirements:** CRAWL-01, CRAWL-02, CRAWL-03, CRAWL-04, NOISE-01, NOISE-02, NOISE-03, NOISE-04, PERF-01, PERF-02
