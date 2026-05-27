@@ -40,7 +40,7 @@ Plans:
 
 ### Phase 2: Safe Search, Reranking, and Local Privacy Rotation
 
-**Goal:** The server performs real SearXNG searches with enforced safe search, ranks raw results before crawling, and supports local privacy rotation controls.
+**Goal:** As a local MCP client, I want to run safe SearXNG searches with reranked candidates and local privacy rotation, so that I receive relevant low-noise web evidence while development stays predictable.
 **Mode:** mvp
 
 **Requirements:** SRCH-01, SRCH-02, SRCH-03, SRCH-04, SRCH-05, RANK-01, RANK-02, RANK-03, RANK-04, PRIV-01, PRIV-02, PRIV-04
