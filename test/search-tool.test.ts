@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { loadConfig } from "../src/config.js";
 import {
   buildSearchResponse,
   createSearchInputSchema,
@@ -30,6 +31,10 @@ test("defaults n to five when omitted", () => {
 
 test("rejects n above the configured maximum", () => {
   assert.throws(() => schema.parse({ query: "mcp runtime", n: 21 }), /20/);
+});
+
+test("rejects configured max results above the hard v1 cap", () => {
+  assert.throws(() => loadConfig({ WEBSEARCH_MAX_RESULTS: "21" }), /cannot exceed 20/);
 });
 
 test("builds deterministic structured search output", () => {

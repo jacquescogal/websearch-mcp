@@ -11,6 +11,7 @@ const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 3000;
 const DEFAULT_RESULTS = 5;
 const DEFAULT_MAX_RESULTS = 20;
+const HARD_MAX_RESULTS = 20;
 const DEFAULT_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "mcp-server", "websearch-mcp"];
 const DEFAULT_ALLOWED_ORIGINS = ["http://127.0.0.1", "http://localhost"];
 
@@ -36,6 +37,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   }
   if (maxResults < 1) {
     throw new Error("WEBSEARCH_MAX_RESULTS must be at least 1");
+  }
+  if (maxResults > HARD_MAX_RESULTS) {
+    throw new Error(`WEBSEARCH_MAX_RESULTS cannot exceed ${HARD_MAX_RESULTS}`);
   }
   if (defaultResults > maxResults) {
     throw new Error("WEBSEARCH_DEFAULT_RESULTS cannot exceed WEBSEARCH_MAX_RESULTS");
