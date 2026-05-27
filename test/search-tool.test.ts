@@ -176,24 +176,17 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
     results: [
       {
         rank: 1,
-        candidateId: "result-1",
         title: "MCP runtime",
         url: "https://example.com/mcp-runtime",
         snippet: "A result returned by the injected pipeline.",
+        evidenceExcerpt: "Clean evidence from the injected pipeline.",
+        citationUrl: "https://example.com/mcp-runtime",
         source: "searxng",
         score: 0.93,
-        rankReason: "Directly answers the query."
+        crawlStatus: "success"
       }
     ],
-    crawlCandidates: [
-      {
-        candidateId: "result-1",
-        url: "https://example.com/mcp-runtime",
-        title: "MCP runtime",
-        rank: 1,
-        score: 0.93
-      }
-    ],
+    status: "partial",
     meta: {
       search: {
         upstream: "searxng",
@@ -220,6 +213,15 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
             reason: "Not about MCP runtime."
           }
         ]
+      },
+      cleanup: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 1,
+        filteredSummary: {
+          total: 0,
+          byReason: {}
+        }
       },
       crawling: {
         attemptedCount: 1,
@@ -300,11 +302,6 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
   assert.deepEqual(calls, [{ query: "mcp runtime", n: 2 }]);
   assert.deepEqual(result.structuredContent, response);
   assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), response);
-  assert.deepEqual(
-    response.crawlCandidates?.map((candidate) => candidate.candidateId),
-    ["result-1"]
-  );
-  assert.ok(!response.crawlCandidates?.some((candidate) => candidate.candidateId === "result-2"));
   assert.equal(response.meta.reranking?.selected[0]?.candidateId, "result-1");
   assert.equal(response.meta.reranking?.rejected[0]?.candidateId, "result-2");
   assert.deepEqual(notifications[0], {

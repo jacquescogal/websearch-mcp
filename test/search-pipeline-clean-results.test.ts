@@ -99,6 +99,124 @@ test("pipeline retries transient crawl failures once and keeps failed crawls met
   assert.ok(!response.results.some((result) => result.candidateId === "result-2"));
 });
 
+test("pipeline assembles clean evidence results without normal full-page markdown", async () => {
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async () => candidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => reranked(),
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}\nFULL MARKDOWN SHOULD STAY OUT OF NORMAL RESULTS`,
+      httpStatus: 200,
+      durationMs: 2,
+      attempts: 1
+    }),
+    cleanupCandidates: async () => ({
+      retained: [
+        {
+          candidateId: "result-2",
+          evidenceExcerpt: "Clean evidence from the page.",
+          citationUrl: "https://example.com/server",
+          qualityScore: 0.94,
+          reason: "Direct evidence."
+        }
+      ],
+      filtered: [
+        {
+          candidateId: "result-1",
+          reasonCode: "low_information",
+          reason: "Too thin for the query."
+        }
+      ],
+      metadata: {
+        status: "cleaned",
+        model: "gpt-5.4-mini-test",
+        retainedCount: 1,
+        filteredSummary: {
+          total: 1,
+          byReason: { low_information: 1 }
+        }
+      }
+    })
+  });
+
+  const response = await pipeline({ query: "mcp runtime", n: 2 });
+
+  assert.equal(response.status, "partial");
+  assert.equal(response.count, 1);
+  assert.deepEqual(response.results, [
+    {
+      rank: 1,
+      title: "MCP server docs",
+      url: "https://example.com/server",
+      snippet: "MCP server runtime documentation.",
+      evidenceExcerpt: "Clean evidence from the page.",
+      citationUrl: "https://example.com/server",
+      source: "searxng",
+      score: 0.95,
+      crawlStatus: "success"
+    }
+  ]);
+  assert.equal(JSON.stringify(response.results).includes("FULL MARKDOWN"), false);
+  assert.equal(response.meta.cleanup.filteredSummary.total, 1);
+  assert.deepEqual(response.meta.cleanup.filteredSummary.byReason, { low_information: 1 });
+  assert.equal(response.meta.debug, undefined);
+});
+
+test("pipeline exposes full cleaned markdown only in capped debug metadata", async () => {
+  const pipeline = createSearchPipeline(
+    { ...config(), debugMetadataEnabled: true, cleanDebugContentMaxChars: 12 },
+    {
+      searchSearxng: async () => candidates(),
+      privacyRotation: { current: () => privacyState() },
+      localRateLimiter: { consume: () => undefined },
+      rerankCandidates: async () => reranked(),
+      crawlCandidate: async (candidate) => ({
+        candidateId: candidate.candidateId,
+        url: candidate.url,
+        title: candidate.title,
+        status: "success",
+        markdown: `# ${candidate.title}\nfull markdown text`,
+        httpStatus: 200,
+        durationMs: 2,
+        attempts: 1
+      }),
+      cleanupCandidates: async () => ({
+        retained: [
+          {
+            candidateId: "result-2",
+            evidenceExcerpt: "Clean evidence.",
+            citationUrl: "https://example.com/server",
+            qualityScore: 0.94,
+            reason: "Direct evidence."
+          }
+        ],
+        filtered: [],
+        metadata: {
+          status: "cleaned",
+          model: "gpt-5.4-mini-test",
+          retainedCount: 1,
+          filteredSummary: {
+            total: 0,
+            byReason: {}
+          }
+        }
+      })
+    }
+  );
+
+  const response = await pipeline({ query: "mcp runtime", n: 1 });
+
+  assert.equal(response.status, "complete");
+  assert.equal(response.meta.debug?.cleanedContent?.[0]?.candidateId, "result-2");
+  assert.equal(response.meta.debug?.cleanedContent?.[0]?.markdown, "# MCP server");
+  assert.equal(response.meta.debug?.filteredCandidates, undefined);
+});
+
 function config(): RuntimeConfig {
   return {
     host: "127.0.0.1",
@@ -116,8 +234,12 @@ function config(): RuntimeConfig {
     crawlMaxPages: 5,
     openaiApiKey: "test-key",
     openaiRerankModel: "gpt-5.4-mini-test",
+    openaiNoiseModel: "gpt-5.4-mini-test",
     openaiTimeoutMs: 30000,
     openaiMaxOutputTokens: 1200,
+    cleanExcerptMaxChars: 2000,
+    cleanDebugContentMaxChars: 12000,
+    debugMetadataEnabled: false,
     privacyMaxDelayMs: 250,
     privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch"],
     searchRateLimitPerMinute: 60,
