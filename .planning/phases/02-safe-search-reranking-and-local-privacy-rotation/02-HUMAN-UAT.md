@@ -1,14 +1,14 @@
 ---
-status: partial
+status: resolved
 phase: 02-safe-search-reranking-and-local-privacy-rotation
 source: [02-VERIFICATION.md]
 started: 2026-05-27T13:42:56Z
-updated: 2026-05-27T14:12:47Z
+updated: 2026-05-27T14:15:20Z
 ---
 
 ## Current Test
 
-awaiting additional relevance samples or human approval
+approved
 
 ## Tests
 
@@ -22,16 +22,16 @@ Evidence: The MCP client called `search` with `{"query":"azure","n":5}` and rece
 ### 2. Relevance And Low-Noise Review
 
 expected: Top selected results are useful evidence, rejected metadata explains noisy candidates, and output does not imply proxying or bypass behavior.
-result: partial
+result: passed
 
-Evidence: The `azure` response ranked official Microsoft Azure, Azure portal, Azure status, training, and certification pages in the top 5. Rejected metadata identified duplicates, unrelated Azure Standard grocery content, and lower-utility community/thread/video results. Additional representative queries are still needed unless the user accepts this sample as sufficient.
+Evidence: The `azure` response ranked official Microsoft Azure, Azure portal, Azure status, training, and certification pages in the top 5. Rejected metadata identified duplicates, unrelated Azure Standard grocery content, and lower-utility community/thread/video results. User reviewed the live output and accepted the results as good on 2026-05-27.
 
 ## Summary
 
 total: 2
-passed: 1
+passed: 2
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
