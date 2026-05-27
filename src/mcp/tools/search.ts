@@ -4,7 +4,11 @@ import { z } from "zod";
 import type { RuntimeConfig } from "../../config.js";
 import { createSearchPipeline } from "../../search/pipeline.js";
 import type { SearchInput, SearchPipeline } from "../../search/types.js";
-import { toMcpSearchError } from "../errors.js";
+import { toMcpSearchError, type WebsearchErrorCode, type WebsearchErrorStage } from "../errors.js";
+import {
+  createSearchLifecycleLogger,
+  type SearchLogSink
+} from "../logging.js";
 import { createSearchProgressReporter, notifySearchStart } from "../progress.js";
 import { searchOutputSchema } from "./search-contract.js";
 
@@ -29,7 +33,12 @@ export function createSearchInputSchema(config: {
 export function registerSearchTool(
   server: McpServer,
   config: RuntimeConfig,
-  pipeline: SearchPipeline = createSearchPipeline(config)
+  pipeline: SearchPipeline = createSearchPipeline(config),
+  options: {
+    logSink?: SearchLogSink;
+    now?: () => number;
+    requestIdFactory?: () => string;
+  } = {}
 ): void {
   const inputSchema = createSearchInputSchema({
     defaultResults: config.defaultResults,
@@ -46,13 +55,28 @@ export function registerSearchTool(
     },
     async (input, extra) => {
       const progress = createSearchProgressReporter(extra);
+      const logger = createSearchLifecycleLogger({
+        query: input.query,
+        requested: input.n,
+        requestId: options.requestIdFactory?.(),
+        now: options.now,
+        sink: options.logSink
+      });
 
       try {
+        logger.start();
         await progress.notifyStart();
         const response = await pipeline(input, {
-          onProgress: progress.onProgress
+          onProgress: async (event) => {
+            logger.stage(event);
+            await progress.onProgress(event);
+          }
         });
         await progress.notifyComplete({
+          status: response.status,
+          counts: response.meta.counts
+        });
+        logger.complete({
           status: response.status,
           counts: response.meta.counts
         });
@@ -69,11 +93,12 @@ export function registerSearchTool(
       } catch (error) {
         const mcpError = toMcpSearchError(error, "unknown");
         const data = mcpError.data as {
-          errorCode: string;
-          stage: string;
+          errorCode: WebsearchErrorCode;
+          stage: WebsearchErrorStage;
           retryable: boolean;
           safeMessage: string;
         };
+        logger.failure(data);
         await progress.notifyFailed({
           failedStage: data.stage,
           errorCode: data.errorCode,
