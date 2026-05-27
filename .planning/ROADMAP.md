@@ -115,6 +115,17 @@ Plans:
 4. Typed errors distinguish search, ranking, crawling, cleanup, configuration, and safety failures.
 5. Structured logs and automated verification cover the happy path plus representative failure paths.
 
+**Plans:** 3/3 plans complete
+Plans:
+**Wave 1**
+
+- [x] 04-01-PLAN.md — Add final v1 search output schema, fixed progress lifecycle, and typed MCP search errors.
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 04-02-PLAN.md — Add MCP resources for progress and prompt contracts plus active `rerank`/`cleanup` prompt registrations.
+- [x] 04-03-PLAN.md — Add redaction-safe structured logs, full MCP smoke verification, typed-error smoke mode, and final contract docs.
+
 **UI hint:** no
 
 ## Requirement Coverage
@@ -138,4 +149,4 @@ Phase 1 establishes the runnable local contract before external systems are wire
 
 ---
 *Roadmap created: 2026-05-27*
-*Last updated: 2026-05-27 after initialization*
+*Last updated: 2026-05-27 after Phase 4 execution*

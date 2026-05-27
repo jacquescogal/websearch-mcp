@@ -69,8 +69,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **PERF-01**: Server enforces configurable timeouts for search, ranking, crawl, and cleanup stages.
 - [x] **PERF-02**: Server bounds model calls and crawl work by ranking before crawling and capping final result count.
-- [ ] **PERF-03**: Server records structured logs for request lifecycle, durations, stage failures, and filtered result counts.
-- [ ] **PERF-04**: Server includes automated tests or local verification scripts for the main happy path and key failure paths.
+- [x] **PERF-03**: Server records structured logs for request lifecycle, durations, stage failures, and filtered result counts.
+- [x] **PERF-04**: Server includes automated tests or local verification scripts for the main happy path and key failure paths.
 
 ## v2 Requirements
 
@@ -142,8 +142,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PRIV-04 | Phase 2 | Complete |
 | PERF-01 | Phase 3 | Complete |
 | PERF-02 | Phase 3 | Complete |
-| PERF-03 | Phase 4 | Pending |
-| PERF-04 | Phase 4 | Pending |
+| PERF-03 | Phase 4 | Complete |
+| PERF-04 | Phase 4 | Complete |
 | EGRESS-01 | v2 | Deferred |
 | EGRESS-02 | v2 | Deferred |
 | ADV-01 | v2 | Deferred |
@@ -157,4 +157,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-05-27*
-*Last updated: 2026-05-27 after initial definition*
+*Last updated: 2026-05-27 after Phase 4 execution*
