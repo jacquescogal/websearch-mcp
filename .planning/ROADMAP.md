@@ -84,6 +84,20 @@ Plans:
 4. Noise reduction removes duplicate, irrelevant, unsafe, boilerplate-heavy, or low-information content while preserving citations.
 5. The final response contains cleaned content, source URLs, ranking metadata, crawl metadata, and optional filter reasons.
 
+**Plans:** 3/3 plans complete
+Plans:
+**Wave 1**
+
+- [x] 03-01-PLAN.md — Add crawl4ai service wiring, bounded post-rerank crawl execution, retry-once behavior, and crawl failure metadata.
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 03-02-PLAN.md — Add OpenAI structured cleanup, clean evidence assembly, filter summaries, and debug-only full text.
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 03-03-PLAN.md — Add two-pass fallback crawling, complete/partial/empty status semantics, count metadata, and Phase 3 runtime docs.
+
 **UI hint:** no
 
 ### Phase 4: MCP Contract, Resources, Observability, and Verification

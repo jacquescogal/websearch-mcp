@@ -144,6 +144,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-02 | Phase 3 | Complete |
 | PERF-03 | Phase 4 | Pending |
 | PERF-04 | Phase 4 | Pending |
+| EGRESS-01 | v2 | Deferred |
+| EGRESS-02 | v2 | Deferred |
+| ADV-01 | v2 | Deferred |
+| ADV-02 | v2 | Deferred |
+| ADV-03 | v2 | Deferred |
 
 **Coverage:**
 - v1 requirements: 38 total

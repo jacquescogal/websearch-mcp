@@ -2,29 +2,30 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 03
-status: executing
-last_updated: "2026-05-27T15:54:12.933Z"
+current_phase: 04
+status: ready_to_plan
+last_updated: 2026-05-27T16:06:32.933Z
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 8
-  completed_plans: 7
-  percent: 50
+  completed_plans: 8
+  percent: 75
+stopped_at: Phase 03 complete (3/3) — ready to discuss Phase 4
 ---
 
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
-**Current phase:** 03
-**Status:** Executing Phase 03
+**Current phase:** 4
+**Status:** Ready to plan
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-27)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Phase 03 — crawl-noise-reduction-and-result-assembly
+**Current focus:** Phase 4 — mcp contract, resources, observability, and verification
 
 ## Workflow Preferences
 
@@ -43,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 |-------|--------|----------|
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
-| Phase 3: Crawl, Noise Reduction, and Result Assembly | In Progress | 66% |
+| Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
 | Phase 4: MCP Contract, Resources, Observability, and Verification | Pending | 0% |
 
 ## Recent Activity
@@ -56,10 +57,12 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-27: Completed Phase 02 Plan 03 fixed one-hour local privacy rotation, pre-outbound rate limiting, SearXNG request-state integration, and privacy boundary documentation.
 - 2026-05-27: Completed Phase 03 Plan 01 crawl4ai service wiring, bounded post-rerank crawl execution, retry-once failure metadata, and crawl config validation.
 - 2026-05-27: Completed Phase 03 Plan 02 OpenAI cleanup structured outputs, clean evidence assembly, debug-only full text, and cleanup filter summaries.
+- 2026-05-27: Completed Phase 03 Plan 03 two-pass fallback crawling, complete/partial/empty status semantics, count metadata, and Phase 3 runtime documentation.
+- 2026-05-27: Completed Phase 03 and advanced to Phase 04 planning.
 
 ## Next Action
 
-Execute Phase 03 Plan 03 fallback/status hardening, documentation, and final verification.
+Discuss and plan Phase 04 MCP contract, resources, observability, and verification.
 
 ## Decisions
 
@@ -71,6 +74,8 @@ Execute Phase 03 Plan 03 fallback/status hardening, documentation, and final ver
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Search responses expose full selected/rejected reranking metadata while crawlCandidates are capped to requested n and selected IDs only. — Supports ranking debugging and Phase 3 crawl bounds.
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Kept rotation interval as non-configurable ROTATION_INTERVAL_MS = 60 * 60 * 1000 per D-07. — Prevents env or client drift from the fixed one-hour privacy rotation contract.
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Enforced local rate-limit budget before outbound SearXNG fetch and reranking. — Preserves PRIV-04 and keeps expensive/outbound work bounded.
+- [Phase 03-crawl-noise-reduction-and-result-assembly]: Fallback crawling only uses selected reranked candidates and stops at requested count, exhausted selected candidates, or WEBSEARCH_CRAWL_MAX_PAGES. — Preserves relevance and cost bounds while trying to satisfy requested n.
+- [Phase 03-crawl-noise-reduction-and-result-assembly]: Completed all-filtered or all-crawl-failed runs return status empty with full metadata, while cleanup configuration/model failures still fail clearly. — Separates valid no-result outcomes from infrastructure failures.
 
 ## Performance Metrics
 
@@ -81,3 +86,4 @@ Execute Phase 03 Plan 03 fallback/status hardening, documentation, and final ver
 | Phase 02-safe-search-reranking-and-local-privacy-rotation P03 | 9min | 3 tasks | 13 files |
 | Phase 03 P01 | 20 min | 3 tasks | 13 files |
 | Phase 03 P02 | 9 min | 3 tasks | 13 files |
+| Phase 03 P03 | 10 min | 3 tasks | 11 files |
