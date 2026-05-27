@@ -486,6 +486,60 @@ test("search tool turns thrown pipeline failures into typed MCP errors and SEARC
   });
 });
 
+test("search tool emits redaction-safe structured lifecycle logs", async () => {
+  const logs: unknown[] = [];
+  let now = 2000;
+  let handler:
+    | ((
+        input: SearchInput,
+        extra: {
+          _meta?: { progressToken?: string | number };
+          sendNotification: (notification: unknown) => Promise<void>;
+        }
+      ) => Promise<{ structuredContent: unknown }>)
+    | undefined;
+  const server = {
+    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+      handler = registeredHandler;
+    }
+  } as unknown as McpServer;
+
+  registerSearchTool(
+    server,
+    config(),
+    async (_input, context) => {
+      await context?.onProgress?.({ stage: "SEARCH_RESULTS", counts: { requested: 2, searched: 4 } });
+      now = 2050;
+      return emptyResponse("partial");
+    },
+    {
+      requestIdFactory: () => "req-search-tool",
+      now: () => now,
+      logSink: (event) => logs.push(event)
+    }
+  );
+
+  assert.ok(handler);
+  const result = await handler(
+    { query: "raw query secret", n: 2 },
+    {
+      _meta: { progressToken: "search-log" },
+      sendNotification: async () => undefined
+    }
+  );
+
+  assert.equal((result.structuredContent as SearchPipelineResponse).status, "partial");
+  assert.deepEqual(
+    logs.map((event) => (event as { event: string }).event),
+    ["search.start", "search.stage", "search.complete"]
+  );
+  const finalLog = logs[2] as { status?: string; returned?: number; durationMs?: number };
+  assert.equal(finalLog.status, "partial");
+  assert.equal(finalLog.returned, 1);
+  assert.equal(finalLog.durationMs, 50);
+  assert.equal(JSON.stringify(logs).includes("raw query secret"), false);
+});
+
 test("search tool keeps partial and empty pipeline outcomes as successful structured results", async () => {
   for (const status of ["partial", "empty"] as const) {
     let handler:
