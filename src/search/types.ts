@@ -63,14 +63,14 @@ export type SearchPipelineResponse = {
   query: string;
   count: number;
   results: SearchPipelineResult[];
-  crawlCandidates: CrawlCandidate[];
+  crawlCandidates?: CrawlCandidate[];
   meta: {
     search: {
       upstream: "searxng";
       candidateCount: number;
       requestedCount: number;
     };
-    reranking: RerankMetadata;
+    reranking?: RerankMetadata;
   };
 };
 

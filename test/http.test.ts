@@ -14,7 +14,9 @@ const config: RuntimeConfig = {
   allowedOrigins: ["http://127.0.0.1", "http://localhost"],
   searxngUrl: "http://searxng:8080",
   searchTimeoutMs: 10000,
-  rerankCandidateLimit: 20
+  rerankCandidateLimit: 20,
+  openaiTimeoutMs: 30000,
+  openaiMaxOutputTokens: 1200
 };
 
 test("GET /healthz returns service health", async () => {

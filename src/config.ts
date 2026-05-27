@@ -8,6 +8,10 @@ export type RuntimeConfig = {
   searxngUrl: string;
   searchTimeoutMs: number;
   rerankCandidateLimit: number;
+  openaiApiKey?: string;
+  openaiRerankModel?: string;
+  openaiTimeoutMs: number;
+  openaiMaxOutputTokens: number;
 };
 
 const DEFAULT_HOST = "127.0.0.1";
@@ -18,6 +22,8 @@ const HARD_MAX_RESULTS = 20;
 const DEFAULT_SEARXNG_URL = "http://searxng:8080";
 const DEFAULT_SEARCH_TIMEOUT_MS = 10000;
 const DEFAULT_RERANK_CANDIDATES = 20;
+const DEFAULT_OPENAI_TIMEOUT_MS = 30000;
+const DEFAULT_OPENAI_MAX_OUTPUT_TOKENS = 1200;
 const DEFAULT_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "mcp-server", "websearch-mcp"];
 const DEFAULT_ALLOWED_ORIGINS = ["http://127.0.0.1", "http://localhost"];
 
@@ -49,6 +55,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     "WEBSEARCH_RERANK_CANDIDATES",
     DEFAULT_RERANK_CANDIDATES
   );
+  const openaiTimeoutMs = parseIntegerEnv(
+    env.WEBSEARCH_OPENAI_TIMEOUT_MS,
+    "WEBSEARCH_OPENAI_TIMEOUT_MS",
+    DEFAULT_OPENAI_TIMEOUT_MS
+  );
+  const openaiMaxOutputTokens = parseIntegerEnv(
+    env.WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS,
+    "WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS",
+    DEFAULT_OPENAI_MAX_OUTPUT_TOKENS
+  );
 
   if (port < 1 || port > 65535) {
     throw new Error("WEBSEARCH_MCP_PORT must be an integer from 1 through 65535");
@@ -74,6 +90,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   if (rerankCandidateLimit < maxResults) {
     throw new Error("WEBSEARCH_RERANK_CANDIDATES must be at least WEBSEARCH_MAX_RESULTS");
   }
+  if (openaiTimeoutMs < 1) {
+    throw new Error("WEBSEARCH_OPENAI_TIMEOUT_MS must be at least 1");
+  }
+  if (openaiMaxOutputTokens < 1) {
+    throw new Error("WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS must be at least 1");
+  }
 
   return {
     host,
@@ -84,7 +106,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     allowedOrigins: parseCsvEnv(env.WEBSEARCH_ALLOWED_ORIGINS, DEFAULT_ALLOWED_ORIGINS),
     searxngUrl,
     searchTimeoutMs,
-    rerankCandidateLimit
+    rerankCandidateLimit,
+    openaiApiKey: parseOptionalStringEnv(env.OPENAI_API_KEY),
+    openaiRerankModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_RERANK_MODEL),
+    openaiTimeoutMs,
+    openaiMaxOutputTokens
   };
 }
 
@@ -110,6 +136,11 @@ function parseCsvEnv(value: string | undefined, fallback: string[]): string[] {
     .split(",")
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
+}
+
+function parseOptionalStringEnv(value: string | undefined): string | undefined {
+  const parsed = value?.trim();
+  return parsed && parsed.length > 0 ? parsed : undefined;
 }
 
 function parseUrlEnv(value: string | undefined, name: string, fallback: string): string {

@@ -130,7 +130,9 @@ function config(searxngUrl: string): RuntimeConfig {
     allowedOrigins: ["http://127.0.0.1"],
     searxngUrl,
     searchTimeoutMs: 10000,
-    rerankCandidateLimit: 20
+    rerankCandidateLimit: 20,
+    openaiTimeoutMs: 30000,
+    openaiMaxOutputTokens: 1200
   };
 }
 

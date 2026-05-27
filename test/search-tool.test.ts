@@ -77,6 +77,26 @@ test("WEBSEARCH_RERANK_CANDIDATES cannot undercut WEBSEARCH_MAX_RESULTS", () => 
   );
 });
 
+test("OpenAI rerank config loads optional key/model and bounded defaults", () => {
+  const config = loadConfig({
+    OPENAI_API_KEY: " test-key ",
+    WEBSEARCH_OPENAI_RERANK_MODEL: " gpt-5.4-mini-test "
+  });
+
+  assert.equal(config.openaiApiKey, "test-key");
+  assert.equal(config.openaiRerankModel, "gpt-5.4-mini-test");
+  assert.equal(config.openaiTimeoutMs, 30000);
+  assert.equal(config.openaiMaxOutputTokens, 1200);
+});
+
+test("OpenAI rerank timeout and max output token config must be positive", () => {
+  assert.throws(() => loadConfig({ WEBSEARCH_OPENAI_TIMEOUT_MS: "0" }), /WEBSEARCH_OPENAI_TIMEOUT_MS/);
+  assert.throws(
+    () => loadConfig({ WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS: "0" }),
+    /WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS/
+  );
+});
+
 test("search tool emits SEARCH_START then delegates to the injected pipeline", async () => {
   const response: SearchPipelineResponse = {
     query: "mcp runtime",
@@ -163,7 +183,9 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
       allowedOrigins: ["http://127.0.0.1"],
       searxngUrl: "http://searxng:8080",
       searchTimeoutMs: 10000,
-      rerankCandidateLimit: 20
+      rerankCandidateLimit: 20,
+      openaiTimeoutMs: 30000,
+      openaiMaxOutputTokens: 1200
     },
     pipeline
   );
@@ -183,12 +205,12 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
   assert.deepEqual(result.structuredContent, response);
   assert.deepEqual(JSON.parse(result.content[0]?.text ?? "{}"), response);
   assert.deepEqual(
-    response.crawlCandidates.map((candidate) => candidate.candidateId),
+    response.crawlCandidates?.map((candidate) => candidate.candidateId),
     ["result-1"]
   );
-  assert.ok(!response.crawlCandidates.some((candidate) => candidate.candidateId === "result-2"));
-  assert.equal(response.meta.reranking.selected[0]?.candidateId, "result-1");
-  assert.equal(response.meta.reranking.rejected[0]?.candidateId, "result-2");
+  assert.ok(!response.crawlCandidates?.some((candidate) => candidate.candidateId === "result-2"));
+  assert.equal(response.meta.reranking?.selected[0]?.candidateId, "result-1");
+  assert.equal(response.meta.reranking?.rejected[0]?.candidateId, "result-2");
   assert.deepEqual(notifications[0], {
     method: "notifications/progress",
     params: {
