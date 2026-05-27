@@ -12,6 +12,10 @@ export type RuntimeConfig = {
   openaiRerankModel?: string;
   openaiTimeoutMs: number;
   openaiMaxOutputTokens: number;
+  privacyMaxDelayMs: number;
+  privacyUserAgents: string[];
+  searchRateLimitPerMinute: number;
+  searchRateLimitBurst: number;
 };
 
 const DEFAULT_HOST = "127.0.0.1";
@@ -24,6 +28,11 @@ const DEFAULT_SEARCH_TIMEOUT_MS = 10000;
 const DEFAULT_RERANK_CANDIDATES = 20;
 const DEFAULT_OPENAI_TIMEOUT_MS = 30000;
 const DEFAULT_OPENAI_MAX_OUTPUT_TOKENS = 1200;
+const DEFAULT_PRIVACY_MAX_DELAY_MS = 250;
+const MAX_PRIVACY_DELAY_MS = 1000;
+const DEFAULT_PRIVACY_USER_AGENTS = ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"];
+const DEFAULT_SEARCH_RATE_LIMIT_PER_MINUTE = 60;
+const DEFAULT_SEARCH_RATE_LIMIT_BURST = 10;
 const DEFAULT_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "mcp-server", "websearch-mcp"];
 const DEFAULT_ALLOWED_ORIGINS = ["http://127.0.0.1", "http://localhost"];
 
@@ -65,6 +74,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     "WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS",
     DEFAULT_OPENAI_MAX_OUTPUT_TOKENS
   );
+  const privacyMaxDelayMs = parseIntegerEnv(
+    env.WEBSEARCH_PRIVACY_MAX_DELAY_MS,
+    "WEBSEARCH_PRIVACY_MAX_DELAY_MS",
+    DEFAULT_PRIVACY_MAX_DELAY_MS
+  );
+  const privacyUserAgents = parseRequiredCsvEnv(
+    env.WEBSEARCH_PRIVACY_USER_AGENTS,
+    "WEBSEARCH_PRIVACY_USER_AGENTS",
+    DEFAULT_PRIVACY_USER_AGENTS
+  );
+  const searchRateLimitPerMinute = parseIntegerEnv(
+    env.WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE,
+    "WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE",
+    DEFAULT_SEARCH_RATE_LIMIT_PER_MINUTE
+  );
+  const searchRateLimitBurst = parseIntegerEnv(
+    env.WEBSEARCH_SEARCH_RATE_LIMIT_BURST,
+    "WEBSEARCH_SEARCH_RATE_LIMIT_BURST",
+    DEFAULT_SEARCH_RATE_LIMIT_BURST
+  );
 
   if (port < 1 || port > 65535) {
     throw new Error("WEBSEARCH_MCP_PORT must be an integer from 1 through 65535");
@@ -96,6 +125,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   if (openaiMaxOutputTokens < 1) {
     throw new Error("WEBSEARCH_OPENAI_MAX_OUTPUT_TOKENS must be at least 1");
   }
+  if (privacyMaxDelayMs < 0 || privacyMaxDelayMs > MAX_PRIVACY_DELAY_MS) {
+    throw new Error(`WEBSEARCH_PRIVACY_MAX_DELAY_MS must be an integer from 0 through ${MAX_PRIVACY_DELAY_MS}`);
+  }
+  if (searchRateLimitPerMinute < 1) {
+    throw new Error("WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE must be at least 1");
+  }
+  if (searchRateLimitBurst < 1) {
+    throw new Error("WEBSEARCH_SEARCH_RATE_LIMIT_BURST must be at least 1");
+  }
+  if (searchRateLimitBurst > searchRateLimitPerMinute) {
+    throw new Error("WEBSEARCH_SEARCH_RATE_LIMIT_BURST cannot exceed WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE");
+  }
 
   return {
     host,
@@ -110,7 +151,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     openaiApiKey: parseOptionalStringEnv(env.OPENAI_API_KEY),
     openaiRerankModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_RERANK_MODEL),
     openaiTimeoutMs,
-    openaiMaxOutputTokens
+    openaiMaxOutputTokens,
+    privacyMaxDelayMs,
+    privacyUserAgents,
+    searchRateLimitPerMinute,
+    searchRateLimitBurst
   };
 }
 
@@ -136,6 +181,26 @@ function parseCsvEnv(value: string | undefined, defaultValue: string[]): string[
     .split(",")
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
+}
+
+function parseRequiredCsvEnv(value: string | undefined, name: string, defaultValue: string[]): string[] {
+  if (value === undefined) {
+    return defaultValue;
+  }
+  if (value.trim() === "") {
+    throw new Error(`${name} must include at least one value`);
+  }
+
+  const parsed = value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+
+  if (parsed.length === 0) {
+    throw new Error(`${name} must include at least one value`);
+  }
+
+  return parsed;
 }
 
 function parseOptionalStringEnv(value: string | undefined): string | undefined {

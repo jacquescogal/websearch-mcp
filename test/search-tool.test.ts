@@ -98,6 +98,40 @@ test("OpenAI rerank timeout and max output token config must be positive", () =>
   );
 });
 
+test("privacy timing and search rate-limit config loads bounded defaults", () => {
+  const config = loadConfig({});
+
+  assert.equal(config.privacyMaxDelayMs, 250);
+  assert.deepEqual(config.privacyUserAgents, [
+    "WebsearchMCP/1.0 LocalResearch",
+    "WebsearchMCP/1.0 LocalDocs"
+  ]);
+  assert.equal(config.searchRateLimitPerMinute, 60);
+  assert.equal(config.searchRateLimitBurst, 10);
+});
+
+test("privacy timing and search rate-limit config rejects unsafe bounds", () => {
+  assert.throws(() => loadConfig({ WEBSEARCH_PRIVACY_MAX_DELAY_MS: "-1" }), /WEBSEARCH_PRIVACY_MAX_DELAY_MS/);
+  assert.throws(() => loadConfig({ WEBSEARCH_PRIVACY_MAX_DELAY_MS: "1001" }), /WEBSEARCH_PRIVACY_MAX_DELAY_MS/);
+  assert.throws(() => loadConfig({ WEBSEARCH_PRIVACY_USER_AGENTS: "   " }), /WEBSEARCH_PRIVACY_USER_AGENTS/);
+  assert.throws(
+    () => loadConfig({ WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE: "0" }),
+    /WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE/
+  );
+  assert.throws(
+    () => loadConfig({ WEBSEARCH_SEARCH_RATE_LIMIT_BURST: "0" }),
+    /WEBSEARCH_SEARCH_RATE_LIMIT_BURST/
+  );
+  assert.throws(
+    () =>
+      loadConfig({
+        WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE: "2",
+        WEBSEARCH_SEARCH_RATE_LIMIT_BURST: "3"
+      }),
+    /WEBSEARCH_SEARCH_RATE_LIMIT_BURST.*WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE/
+  );
+});
+
 test("search tool emits SEARCH_START then delegates to the injected pipeline", async () => {
   const response: SearchPipelineResponse = {
     query: "mcp runtime",
@@ -186,7 +220,11 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
       searchTimeoutMs: 10000,
       rerankCandidateLimit: 20,
       openaiTimeoutMs: 30000,
-      openaiMaxOutputTokens: 1200
+      openaiMaxOutputTokens: 1200,
+      privacyMaxDelayMs: 250,
+      privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
+      searchRateLimitPerMinute: 60,
+      searchRateLimitBurst: 10
     },
     pipeline
   );
@@ -225,12 +263,22 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
 });
 
 test("search pipeline reranks before selecting results and crawlCandidates", async () => {
-  const searchCalls: Array<{ query: string; limit: number }> = [];
+  const searchCalls: Array<{ query: string; limit: number; privacySession?: string }> = [];
   const rerankCalls: Array<{ query: string; candidateIds: string[] }> = [];
   const pipeline = createSearchPipeline(config(), {
     searchSearxng: async (_config, options) => {
-      searchCalls.push(options);
+      searchCalls.push({
+        query: options.query,
+        limit: options.limit,
+        privacySession: options.privacy?.sessionId
+      });
       return candidates();
+    },
+    privacyRotation: {
+      current: () => privacyState()
+    },
+    localRateLimiter: {
+      consume: () => undefined
     },
     rerankCandidates: async ({ query, candidates }) => {
       rerankCalls.push({
@@ -295,7 +343,7 @@ test("search pipeline reranks before selecting results and crawlCandidates", asy
 
   const response = await pipeline({ query: "mcp runtime", n: 1 });
 
-  assert.deepEqual(searchCalls, [{ query: "mcp runtime", limit: 20 }]);
+  assert.deepEqual(searchCalls, [{ query: "mcp runtime", limit: 20, privacySession: "local-session-test" }]);
   assert.deepEqual(rerankCalls, [
     {
       query: "mcp runtime",
@@ -314,6 +362,54 @@ test("search pipeline reranks before selecting results and crawlCandidates", asy
   assert.ok(!response.crawlCandidates.some((candidate) => candidate.candidateId === "result-3"));
   assert.equal(response.meta.reranking.selected.length, 2);
   assert.equal(response.meta.reranking.rejected[0]?.candidateId, "result-3");
+});
+
+test("search pipeline fails before outbound search when privacy rotation cannot be created", async () => {
+  const searchCalls: SearchInput[] = [];
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async (_config, options) => {
+      searchCalls.push({ query: options.query, n: options.limit });
+      return candidates();
+    },
+    privacyRotation: {
+      current: () => {
+        throw new Error("privacy rotation state unavailable");
+      }
+    },
+    localRateLimiter: {
+      consume: () => undefined
+    },
+    rerankCandidates: async () => {
+      throw new Error("rerank should not run");
+    }
+  });
+
+  await assert.rejects(pipeline({ query: "mcp runtime", n: 2 }), /privacy rotation state unavailable/);
+  assert.deepEqual(searchCalls, []);
+});
+
+test("search pipeline fails before outbound search when local rate limit is exhausted", async () => {
+  const searchCalls: SearchInput[] = [];
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async (_config, options) => {
+      searchCalls.push({ query: options.query, n: options.limit });
+      return candidates();
+    },
+    privacyRotation: {
+      current: () => privacyState()
+    },
+    localRateLimiter: {
+      consume: () => {
+        throw new Error("local search rate limit exceeded");
+      }
+    },
+    rerankCandidates: async () => {
+      throw new Error("rerank should not run");
+    }
+  });
+
+  await assert.rejects(pipeline({ query: "mcp runtime", n: 2 }), /local search rate limit exceeded/);
+  assert.deepEqual(searchCalls, []);
 });
 
 test("search pipeline propagates rerank failures without original-order results", async () => {
@@ -364,7 +460,23 @@ function config() {
     openaiApiKey: "test-key",
     openaiRerankModel: "gpt-5.4-mini-test",
     openaiTimeoutMs: 30000,
-    openaiMaxOutputTokens: 1200
+    openaiMaxOutputTokens: 1200,
+    privacyMaxDelayMs: 250,
+    privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
+    searchRateLimitPerMinute: 60,
+    searchRateLimitBurst: 10
+  };
+}
+
+function privacyState() {
+  return {
+    bucket: 494050,
+    generationId: "local-generation-test",
+    sessionId: "local-session-test",
+    cookieJarId: "local-cookie-jar-test",
+    userAgentProfile: "WebsearchMCP/1.0 LocalResearch",
+    cacheNamespace: "local-cache-test",
+    delayMs: 0
   };
 }
 

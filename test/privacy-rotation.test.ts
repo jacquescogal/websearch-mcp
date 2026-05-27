@@ -13,9 +13,9 @@ import type { PrivacyRotationState } from "../src/search/types.js";
 
 test("privacy rotation bucket uses exactly one hour in milliseconds", () => {
   assert.equal(ROTATION_INTERVAL_MS, 60 * 60 * 1000);
-  assert.equal(currentRotationBucket(new Date("2026-05-27T10:00:00.000Z")), 494050);
-  assert.equal(currentRotationBucket(new Date("2026-05-27T10:59:59.999Z")), 494050);
-  assert.equal(currentRotationBucket(new Date("2026-05-27T11:00:00.000Z")), 494051);
+  assert.equal(currentRotationBucket(new Date("2026-05-27T10:00:00.000Z")), 494410);
+  assert.equal(currentRotationBucket(new Date("2026-05-27T10:59:59.999Z")), 494410);
+  assert.equal(currentRotationBucket(new Date("2026-05-27T11:00:00.000Z")), 494411);
 });
 
 test("privacy rotation state is stable within an hour and changes across hour buckets", () => {

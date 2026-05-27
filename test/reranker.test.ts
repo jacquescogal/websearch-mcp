@@ -255,6 +255,10 @@ function config(overrides: Record<string, unknown> = {}) {
     openaiRerankModel: "gpt-5.4-mini-test",
     openaiTimeoutMs: 30000,
     openaiMaxOutputTokens: 1200,
+    privacyMaxDelayMs: 250,
+    privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
+    searchRateLimitPerMinute: 60,
+    searchRateLimitBurst: 10,
     ...overrides
   };
 }

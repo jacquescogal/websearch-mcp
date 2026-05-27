@@ -1,9 +1,10 @@
 import type { RuntimeConfig } from "../config.js";
-import type { SearchCandidate } from "./types.js";
+import type { PrivacyRotationState, SearchCandidate } from "./types.js";
 
 type SearxngSearchOptions = {
   query: string;
   limit: number;
+  privacy?: PrivacyRotationState;
 };
 
 type SearxngResult = {
@@ -33,7 +34,14 @@ export async function searchSearxng(
   const signal = AbortSignal.timeout(config.searchTimeoutMs);
   let response: Response;
   try {
-    response = await fetch(url, { signal });
+    if (options.privacy?.delayMs) {
+      await delay(options.privacy.delayMs);
+    }
+
+    response = await fetch(url, {
+      headers: buildPrivacyHeaders(options.privacy),
+      signal
+    });
   } catch (error) {
     if (signal.aborted) {
       throw new Error("SearXNG search timed out");
@@ -91,4 +99,26 @@ function normalizeResult(result: SearxngResult, position: number): SearchCandida
     source,
     position
   };
+}
+
+function buildPrivacyHeaders(privacy: PrivacyRotationState | undefined): HeadersInit | undefined {
+  if (!privacy) {
+    return undefined;
+  }
+
+  return {
+    "User-Agent": privacy.userAgentProfile,
+    "X-Websearch-Session": privacy.sessionId,
+    "X-Websearch-Cache-Namespace": privacy.cacheNamespace,
+    Cookie: [
+      `websearch_session=${encodeURIComponent(privacy.sessionId)}`,
+      `websearch_cookie_jar=${encodeURIComponent(privacy.cookieJarId)}`
+    ].join("; ")
+  };
+}
+
+async function delay(delayMs: number): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, delayMs);
+  });
 }

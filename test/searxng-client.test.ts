@@ -79,9 +79,9 @@ test("SearXNG client applies local privacy rotation headers while preserving str
     received.push({
       url: _req.url,
       userAgent: _req.headers["user-agent"],
-      session: _req.headers["x-websearch-session"],
+      session: headerValue(_req.headers["x-websearch-session"]),
       cookie: _req.headers.cookie,
-      cacheNamespace: _req.headers["x-websearch-cache-namespace"]
+      cacheNamespace: headerValue(_req.headers["x-websearch-cache-namespace"])
     });
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ results: [] }));
@@ -189,6 +189,10 @@ function config(searxngUrl: string): RuntimeConfig {
 }
 
 type RequestListener = (req: IncomingMessage, res: ServerResponse) => void;
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value.join(",") : value;
+}
 
 async function listen(handler: RequestListener): Promise<{ url: string; close: () => Promise<void> }> {
   const server: Server = createServer(handler);

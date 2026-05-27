@@ -16,7 +16,11 @@ const config: RuntimeConfig = {
   searchTimeoutMs: 10000,
   rerankCandidateLimit: 20,
   openaiTimeoutMs: 30000,
-  openaiMaxOutputTokens: 1200
+  openaiMaxOutputTokens: 1200,
+  privacyMaxDelayMs: 250,
+  privacyUserAgents: ["WebsearchMCP/1.0 LocalResearch", "WebsearchMCP/1.0 LocalDocs"],
+  searchRateLimitPerMinute: 60,
+  searchRateLimitBurst: 10
 };
 
 test("GET /healthz returns service health", async () => {

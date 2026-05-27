@@ -1,8 +1,11 @@
 import type { RuntimeConfig } from "../config.js";
+import { createLocalSearchRateLimiter, createPrivacyRotationStore } from "./privacy-rotation.js";
 import { rerankCandidates, type RerankResult } from "./reranker.js";
 import { searchSearxng } from "./searxng-client.js";
 import type {
   CrawlCandidate,
+  LocalRateLimiter,
+  PrivacyRotationStore,
   RerankedCandidate,
   SearchCandidate,
   SearchInput,
@@ -20,6 +23,8 @@ type RerankExecutor = (input: {
 export type SearchPipelineDependencies = {
   searchSearxng?: SearchExecutor;
   rerankCandidates?: RerankExecutor;
+  privacyRotation?: PrivacyRotationStore;
+  localRateLimiter?: LocalRateLimiter;
 };
 
 export function createSearchPipeline(
@@ -28,13 +33,18 @@ export function createSearchPipeline(
 ): SearchPipeline {
   const runSearch = dependencies.searchSearxng ?? searchSearxng;
   const runRerank = dependencies.rerankCandidates ?? rerankCandidates;
+  const privacyRotation = dependencies.privacyRotation ?? createPrivacyRotationStore(config);
+  const localRateLimiter = dependencies.localRateLimiter ?? createLocalSearchRateLimiter(config);
 
   return async (input) => {
     const candidateLimit = Math.max(input.n, config.maxResults);
     const cappedLimit = Math.min(candidateLimit, config.rerankCandidateLimit);
+    const privacy = privacyRotation.current();
+    localRateLimiter.consume();
     const candidates = await runSearch(config, {
       query: input.query,
-      limit: cappedLimit
+      limit: cappedLimit,
+      privacy
     });
     const reranked = await runRerank({
       query: input.query,
