@@ -10,10 +10,10 @@ Requirements for initial release. Each maps to roadmap phases.
 ### MCP Interface
 
 - [x] **MCP-01**: MCP client can call a search tool with a query and optional result count.
-- [ ] **MCP-02**: MCP client can receive structured search results with title, URL, snippet, cleaned content, ranking metadata, and crawl status.
+- [x] **MCP-02**: MCP client can receive structured search results with title, URL, snippet, cleaned content, ranking metadata, and crawl status.
 - [ ] **MCP-03**: MCP client can read an MCP resource that documents progress token enums, meanings, and expected ordering.
 - [ ] **MCP-04**: MCP client can read prompt template resources for reranking and noise reduction.
-- [ ] **MCP-05**: MCP client receives typed errors when search, ranking, crawling, or cleanup fails.
+- [x] **MCP-05**: MCP client receives typed errors when search, ranking, crawling, or cleanup fails.
 
 ### Local Runtime
 
@@ -54,9 +54,9 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Progress
 
 - [x] **PROG-01**: Server emits a `SEARCH_START` progress token before querying SearXNG.
-- [ ] **PROG-02**: Server emits progress tokens for search completion, reranking, crawling, noise reduction, final completion, and failures.
-- [ ] **PROG-03**: Progress tokens use a stable enum suitable for MCP clients that stream status to UI layers through SSE or equivalent mechanisms.
-- [ ] **PROG-04**: Progress payloads include enough context for clients to display current stage, item counts, and failures without parsing freeform text.
+- [x] **PROG-02**: Server emits progress tokens for search completion, reranking, crawling, noise reduction, final completion, and failures.
+- [x] **PROG-03**: Progress tokens use a stable enum suitable for MCP clients that stream status to UI layers through SSE or equivalent mechanisms.
+- [x] **PROG-04**: Progress payloads include enough context for clients to display current stage, item counts, and failures without parsing freeform text.
 
 ### Privacy and Safety
 
@@ -107,10 +107,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | MCP-01 | Phase 1 | Complete |
-| MCP-02 | Phase 4 | Pending |
+| MCP-02 | Phase 4 | Complete |
 | MCP-03 | Phase 4 | Pending |
 | MCP-04 | Phase 4 | Pending |
-| MCP-05 | Phase 4 | Pending |
+| MCP-05 | Phase 4 | Complete |
 | RUN-01 | Phase 1 | Complete |
 | RUN-02 | Phase 1 | Complete |
 | RUN-03 | Phase 1 | Complete |
@@ -133,9 +133,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NOISE-03 | Phase 3 | Complete |
 | NOISE-04 | Phase 3 | Complete |
 | PROG-01 | Phase 1 | Complete |
-| PROG-02 | Phase 4 | Pending |
-| PROG-03 | Phase 4 | Pending |
-| PROG-04 | Phase 4 | Pending |
+| PROG-02 | Phase 4 | Complete |
+| PROG-03 | Phase 4 | Complete |
+| PROG-04 | Phase 4 | Complete |
 | PRIV-01 | Phase 2 | Complete |
 | PRIV-02 | Phase 2 | Complete |
 | PRIV-03 | Phase 4 | Pending |
