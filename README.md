@@ -27,7 +27,7 @@ curl -fsS http://127.0.0.1:3000/healthz
 Expected response:
 
 ```json
-{"service":"websearch-mcp","status":"healthy","contractVersion":"v1","tools":["search","contract"]}
+{"service":"websearch-mcp","status":"healthy","contractVersion":"v1","tools":["search","semantic_search","contract"]}
 ```
 
 ## MCP Endpoint
@@ -64,7 +64,7 @@ npm ci
 MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp
 ```
 
-The normal smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status` in both text and structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `rerank` and `cleanup` prompts.
+The normal smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status` in both text and structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `semantic-query`, `rerank`, and `cleanup` prompts. It also verifies that `semantic_search`, `QUERY_GENERATED`, and semantic versus classic tool-choice guidance are discoverable without requiring a live semantic model call.
 
 For the typed-error smoke path, run:
 
@@ -84,16 +84,72 @@ If smoke output says `schemaVersion` or `status` is missing, the client is proba
 
 ## Search Tool Contract
 
-The MCP server exposes two tools:
+The MCP server exposes three tools:
 
 - `search`
   - `query`: non-empty string
+  - `intent`: optional non-empty string for advanced intent-aware evidence shaping
+  - `n`: optional integer result count
+  - default result count: `5`
+  - maximum result count: `20` by default through `WEBSEARCH_MAX_RESULTS`
+- `semantic_search`
+  - `intent`: required non-empty natural-language information need
   - `n`: optional integer result count
   - default result count: `5`
   - maximum result count: `20` by default through `WEBSEARCH_MAX_RESULTS`
 - `contract`
   - no arguments
   - returns the stable v1 contract for tool-only clients
+
+Use `semantic_search` as the recommended default for agent-style natural-language tasks. The server converts the intent into one optimized SearXNG query, runs the normal bounded search pipeline, and returns the same response shape as `search` with semantic metadata.
+
+```json
+{
+  "intent": "Find current MCP progress notification documentation with implementation examples.",
+  "n": 5
+}
+```
+
+Semantic responses include `meta.semantic.intent` and `meta.semantic.generatedQuery`:
+
+```json
+{
+  "schemaVersion": "v1",
+  "status": "complete",
+  "query": "MCP progress notifications implementation examples",
+  "meta": {
+    "semantic": {
+      "intent": "Find current MCP progress notification documentation with implementation examples.",
+      "generatedQuery": {
+        "query": "MCP progress notifications implementation examples",
+        "model": "gpt-5.4-mini",
+        "rationale": "Targets the named protocol feature and implementation examples."
+      }
+    }
+  }
+}
+```
+
+Use classic `search` for exact keyword searches, known queries, or client-controlled query execution:
+
+```json
+{
+  "query": "MCP progress notifications",
+  "n": 5
+}
+```
+
+Advanced clients can call `search({ query, intent, n })` when the exact query must execute unchanged but reranking, cleanup, snippets, and evidence should still follow a natural-language intent. This skips query generation and does not emit `QUERY_GENERATED`.
+
+```json
+{
+  "query": "site:modelcontextprotocol.io progress notifications",
+  "intent": "Find implementation details for MCP progress notifications.",
+  "n": 5
+}
+```
+
+Rejected semantic query candidates are debug-only. Default semantic response metadata exposes only the selected generated query, model, and rationale.
 
 When the MCP client requests progress for a tool call, the server emits `SEARCH_START` before SearXNG search processing begins.
 
@@ -116,10 +172,12 @@ Privacy rotation is local-only hourly rotation of the generation ID, session ID,
 MCP clients can inspect the stable v1 contract through static JSON resources:
 
 - `websearch://progress` documents the ordered progress enum, fixed `total: 6` sequence, `_meta` count fields, `SEARCH_COMPLETE`, and `SEARCH_FAILED`.
+- `websearch://tool-choice` documents when to use `semantic_search`, classic `search`, and advanced `search({ query, intent, n })`.
+- `websearch://prompts/semantic-query` documents the active semantic query developer instructions, `WEBSEARCH_OPENAI_QUERY_MODEL`, fallback model behavior, schema notes, and validation constraints.
 - `websearch://prompts/rerank` documents the active rerank developer instructions, `WEBSEARCH_OPENAI_RERANK_MODEL`, reason codes, schema notes, and validation constraints.
 - `websearch://prompts/cleanup` documents the active cleanup developer instructions, `WEBSEARCH_OPENAI_NOISE_MODEL`, reason codes, schema notes, and validation constraints.
 
-The server also registers MCP prompt contracts named `rerank` and `cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
+The server also registers MCP prompt contracts named `semantic-query`, `rerank`, and `cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
 
 Some MCP clients only show `tools/list` and `tools/call` in their UI. For those clients, call the `contract` tool. It returns the same v1 contract surface in `structuredContent`, including available methods (`tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`), tool names, resource URIs, prompt names, progress stages, typed error fields, and the safety boundary.
 
@@ -131,7 +189,7 @@ The service is not a proxy and does not bypass access controls, paywalls, CAPTCH
 
 Search tool structured output includes `schemaVersion: "v1"`, `status`, `query`, `count`, `results`, and `meta`. Successful `status` values are `complete`, `partial`, and `empty`; all three are normal completed results.
 
-Progress uses a fixed `total: 6` sequence:
+Classic `search` progress uses a fixed `total: 6` sequence:
 
 1. `SEARCH_START`
 2. `SEARCH_RESULTS`
@@ -139,6 +197,16 @@ Progress uses a fixed `total: 6` sequence:
 4. `CRAWL_COMPLETE`
 5. `CLEANUP_COMPLETE`
 6. `SEARCH_COMPLETE`
+
+`semantic_search` progress uses `total: 7` by inserting `QUERY_GENERATED` before search execution:
+
+1. `SEARCH_START`
+2. `QUERY_GENERATED`
+3. `SEARCH_RESULTS`
+4. `RERANK_COMPLETE`
+5. `CRAWL_COMPLETE`
+6. `CLEANUP_COMPLETE`
+7. `SEARCH_COMPLETE`
 
 Execution failures emit one final `SEARCH_FAILED` progress event and return an MCP tool error result with `isError: true`. The error result includes JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages. Retryable cleanup model-call failures that can be represented per candidate are completed responses instead, with `cleanup_failed` metadata and final `SEARCH_COMPLETE`.
 
@@ -172,6 +240,7 @@ Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables a
 - `WEBSEARCH_CRAWL_CONCURRENCY`
 - `WEBSEARCH_CRAWL_MAX_PAGES`
 - `OPENAI_API_KEY` (env)
+- `WEBSEARCH_OPENAI_QUERY_MODEL`
 - `WEBSEARCH_OPENAI_RERANK_MODEL`
 - `WEBSEARCH_OPENAI_NOISE_MODEL`
 - `WEBSEARCH_OPENAI_TIMEOUT_MS`

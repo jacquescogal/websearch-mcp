@@ -46,7 +46,7 @@ test("GET /healthz returns service health", async () => {
     assert.equal(body.service, "websearch-mcp");
     assert.equal(body.status, "healthy");
     assert.equal(body.contractVersion, "v1");
-    assert.deepEqual(body.tools, ["search", "contract"]);
+    assert.deepEqual(body.tools, ["search", "semantic_search", "contract"]);
   } finally {
     await server.close();
   }

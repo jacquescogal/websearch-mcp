@@ -6,6 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerWebsearchPrompts } from "../src/mcp/prompts.js";
 import { cleanupDeveloperInstructions } from "../src/prompts/cleanup.js";
 import { rerankDeveloperInstructions } from "../src/prompts/rerank.js";
+import { semanticQueryDeveloperInstructions } from "../src/prompts/semantic-query.js";
 
 type RegisteredPrompt = {
   name: string;
@@ -16,12 +17,12 @@ type RegisteredPrompt = {
   }>;
 };
 
-test("registers only active rerank and cleanup prompt contracts", async () => {
+test("registers only active semantic query, rerank, and cleanup prompt contracts", async () => {
   const prompts = registerPrompts();
 
   assert.deepEqual(
     prompts.map((prompt) => prompt.name).sort(),
-    ["cleanup", "rerank"]
+    ["cleanup", "rerank", "semantic-query"]
   );
   assert.equal(prompts.some((prompt) => prompt.name === "search"), false);
   assert.equal(prompts.some((prompt) => prompt.name === "crawl"), false);
@@ -36,9 +37,15 @@ test("registers only active rerank and cleanup prompt contracts", async () => {
   }
 });
 
-test("rerank and cleanup prompt messages include active source instructions", async () => {
+test("semantic query, rerank, and cleanup prompt messages include active source instructions", async () => {
+  const semanticQuery = await getPromptText("semantic-query");
   const rerank = await getPromptText("rerank");
   const cleanup = await getPromptText("cleanup");
+
+  assert.match(semanticQuery, /WEBSEARCH_OPENAI_QUERY_MODEL/);
+  assert.match(semanticQuery, /selected SearXNG query/);
+  assert.match(semanticQuery, /Not applicable/);
+  assert.match(semanticQuery, new RegExp(escapeRegex(semanticQueryDeveloperInstructions.slice(0, 60))));
 
   assert.match(rerank, /WEBSEARCH_OPENAI_RERANK_MODEL/);
   assert.match(rerank, /duplicate/);
@@ -51,6 +58,7 @@ test("rerank and cleanup prompt messages include active source instructions", as
   assert.match(cleanup, new RegExp(escapeRegex(cleanupDeveloperInstructions.slice(0, 60))));
 
   assert.equal(rerank.includes("websearch://prompts/search"), false);
+  assert.equal(semanticQuery.includes("websearch://prompts/crawl"), false);
   assert.equal(cleanup.includes("websearch://prompts/crawl"), false);
 });
 

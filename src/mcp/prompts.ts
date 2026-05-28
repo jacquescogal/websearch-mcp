@@ -2,10 +2,31 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import {
   buildCleanupPromptResource,
-  buildRerankPromptResource
+  buildRerankPromptResource,
+  buildSemanticQueryPromptResource
 } from "./resources.js";
 
 export function registerWebsearchPrompts(server: McpServer): void {
+  server.registerPrompt(
+    "semantic-query",
+    {
+      title: "Semantic Query Prompt Contract",
+      description: "Active semantic query developer instructions, model env var, schema notes, and validation constraints."
+    },
+    () => ({
+      description: "Active semantic query prompt contract for Websearch MCP.",
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: promptContractMarkdown(buildSemanticQueryPromptResource())
+          }
+        }
+      ]
+    })
+  );
+
   server.registerPrompt(
     "rerank",
     {
@@ -47,7 +68,10 @@ export function registerWebsearchPrompts(server: McpServer): void {
   );
 }
 
-type PromptContractPayload = ReturnType<typeof buildRerankPromptResource> | ReturnType<typeof buildCleanupPromptResource>;
+type PromptContractPayload =
+  | ReturnType<typeof buildSemanticQueryPromptResource>
+  | ReturnType<typeof buildRerankPromptResource>
+  | ReturnType<typeof buildCleanupPromptResource>;
 
 function promptContractMarkdown(payload: PromptContractPayload): string {
   return [
@@ -65,7 +89,7 @@ function promptContractMarkdown(payload: PromptContractPayload): string {
     "",
     "## Reason Codes",
     "",
-    payload.reasonCodes.map((reasonCode) => `- ${reasonCode}`).join("\n"),
+    "reasonCodes" in payload ? payload.reasonCodes.map((reasonCode) => `- ${reasonCode}`).join("\n") : "Not applicable.",
     "",
     "## Validation Constraints",
     "",

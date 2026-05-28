@@ -7,6 +7,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerWebsearchResources } from "../src/mcp/resources.js";
 import { cleanupDeveloperInstructions } from "../src/prompts/cleanup.js";
 import { rerankDeveloperInstructions } from "../src/prompts/rerank.js";
+import { semanticQueryDeveloperInstructions } from "../src/prompts/semantic-query.js";
 
 type RegisteredResource = {
   name: string;
@@ -20,7 +21,13 @@ test("registers exact websearch resources with JSON payload contracts", async ()
 
   assert.deepEqual(
     resources.map((resource) => resource.uri).sort(),
-    ["websearch://progress", "websearch://prompts/cleanup", "websearch://prompts/rerank"]
+    [
+      "websearch://progress",
+      "websearch://prompts/cleanup",
+      "websearch://prompts/rerank",
+      "websearch://prompts/semantic-query",
+      "websearch://tool-choice"
+    ]
   );
 
   for (const resource of resources) {
@@ -38,6 +45,7 @@ test("progress resource documents stable final success and failure stages", asyn
   assert.equal(payload.schemaVersion, "v1");
   assert.deepEqual(payload.stages, [
     "SEARCH_START",
+    "QUERY_GENERATED",
     "SEARCH_RESULTS",
     "RERANK_COMPLETE",
     "CRAWL_COMPLETE",
@@ -46,13 +54,44 @@ test("progress resource documents stable final success and failure stages", asyn
     "SEARCH_FAILED"
   ]);
   assert.equal(payload.total, 6);
+  assert.deepEqual(payload.classicSearch, {
+    total: 6,
+    stages: [
+      "SEARCH_START",
+      "SEARCH_RESULTS",
+      "RERANK_COMPLETE",
+      "CRAWL_COMPLETE",
+      "CLEANUP_COMPLETE",
+      "SEARCH_COMPLETE"
+    ]
+  });
+  assert.deepEqual(payload.semanticSearch, {
+    total: 7,
+    stages: [
+      "SEARCH_START",
+      "QUERY_GENERATED",
+      "SEARCH_RESULTS",
+      "RERANK_COMPLETE",
+      "CRAWL_COMPLETE",
+      "CLEANUP_COMPLETE",
+      "SEARCH_COMPLETE"
+    ],
+    queryGeneratedStage: "QUERY_GENERATED"
+  });
   assert.match(String(payload.descriptionMarkdown), /does not bypass/i);
 });
 
 test("prompt resources derive active instructions and schema notes", async () => {
+  const semanticQuery = await readResource("websearch://prompts/semantic-query");
   const rerank = await readResource("websearch://prompts/rerank");
   const cleanup = await readResource("websearch://prompts/cleanup");
-  const serialized = JSON.stringify({ rerank, cleanup });
+  const serialized = JSON.stringify({ semanticQuery, rerank, cleanup });
+
+  assert.equal(semanticQuery.schemaVersion, "v1");
+  assert.equal(semanticQuery.modelEnvVar, "WEBSEARCH_OPENAI_QUERY_MODEL");
+  assert.equal(semanticQuery.developerInstructions, semanticQueryDeveloperInstructions);
+  assert.match(String(semanticQuery.schemaNotesMarkdown), /selected SearXNG query/i);
+  assert.match(String(semanticQuery.validationConstraintsMarkdown), /debug-only/i);
 
   assert.equal(rerank.schemaVersion, "v1");
   assert.equal(rerank.modelEnvVar, "WEBSEARCH_OPENAI_RERANK_MODEL");
@@ -77,9 +116,20 @@ test("prompt resources derive active instructions and schema notes", async () =>
   assert.match(String(cleanup.schemaNotesMarkdown), /retained/i);
   assert.match(String(cleanup.validationConstraintsMarkdown), /citation URL/i);
 
-  assert.equal(serialized.includes("websearch://prompts/search"), false);
   assert.equal(serialized.includes("websearch://prompts/crawl"), false);
   assert.match(serialized, /does not bypass/i);
+});
+
+test("tool-choice resource documents semantic, classic, and advanced intent usage", async () => {
+  const payload = await readResource("websearch://tool-choice");
+
+  assert.equal(payload.schemaVersion, "v1");
+  assert.deepEqual((payload.recommendedDefault as { tool?: string })?.tool, "semantic_search");
+  assert.match(String((payload.recommendedDefault as { useWhen?: string })?.useWhen), /natural-language/i);
+  assert.deepEqual((payload.classicSearch as { tool?: string })?.tool, "search");
+  assert.match(String((payload.classicSearch as { useWhen?: string })?.useWhen), /Exact keyword/i);
+  assert.deepEqual((payload.advancedClassicIntent as { queryGeneration?: string })?.queryGeneration, "skipped");
+  assert.match(String(payload.semanticMetadataMarkdown), /meta\.semantic\.generatedQuery/);
 });
 
 test("README documents MCP resources, prompts, and safety boundary", () => {
@@ -87,18 +137,20 @@ test("README documents MCP resources, prompts, and safety boundary", () => {
 
   assert.match(readme, /^## MCP Resources And Prompts$/m);
   assert.match(readme, /websearch:\/\/progress/);
+  assert.match(readme, /websearch:\/\/tool-choice/);
+  assert.match(readme, /websearch:\/\/prompts\/semantic-query/);
   assert.match(readme, /websearch:\/\/prompts\/rerank/);
   assert.match(readme, /websearch:\/\/prompts\/cleanup/);
-  assert.match(readme, /prompt contracts named `rerank` and `cleanup`/);
+  assert.match(readme, /prompt contracts named `semantic-query`, `rerank`, and `cleanup`/);
   assert.match(readme, /not a proxy and does not bypass/i);
   assert.match(readme, /schemaVersion/);
   assert.match(readme, /SEARCH_COMPLETE/);
   assert.match(readme, /SEARCH_FAILED/);
+  assert.match(readme, /QUERY_GENERATED/);
   assert.match(readme, /errorCode/);
   assert.match(readme, /stage/);
   assert.match(readme, /retryable/);
   assert.match(readme, /safeMessage/);
-  assert.equal(readme.includes("websearch://prompts/search"), false);
   assert.equal(readme.includes("websearch://prompts/crawl"), false);
 });
 

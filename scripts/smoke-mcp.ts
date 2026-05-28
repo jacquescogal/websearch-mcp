@@ -40,16 +40,25 @@ async function verifyHappyPathSmoke(): Promise<void> {
     toolNames.includes("search"),
     "search tool should be listed"
   );
+  assert.ok(toolNames.includes("semantic_search"), "semantic_search tool should be listed");
   assert.ok(toolNames.includes("contract"), "contract tool should be listed");
 
   const contract = await client.callTool({ name: "contract", arguments: {} });
   const contractStructured = contract.structuredContent as
-    | { schemaVersion?: unknown; tools?: unknown[]; resources?: unknown[]; prompts?: unknown[] }
+    | {
+        schemaVersion?: unknown;
+        tools?: Array<{ name?: unknown; description?: unknown }>;
+        resources?: Array<{ uri?: unknown }>;
+        prompts?: Array<{ name?: unknown }>;
+        progressStages?: unknown[];
+        toolChoice?: unknown;
+      }
     | undefined;
   assert.equal(contractStructured?.schemaVersion, "v1", staleRuntimeMessage("contract.schemaVersion"));
   assert.ok(contractStructured?.tools?.length, "contract should document tools");
   assert.ok(contractStructured?.resources?.length, "contract should document resources");
   assert.ok(contractStructured?.prompts?.length, "contract should document prompts");
+  assertContractDocumentsSemanticSearch(contractStructured);
 
   const result = await client.callTool(
     {
@@ -83,10 +92,21 @@ async function verifyHappyPathSmoke(): Promise<void> {
   const resources = await client.listResources();
   const resourceUris = resources.resources.map((resource) => resource.uri);
   assert.ok(resourceUris.includes("websearch://progress"), "websearch://progress should be listed");
+  assert.ok(resourceUris.includes("websearch://tool-choice"), "websearch://tool-choice should be listed");
+  assert.ok(
+    resourceUris.includes("websearch://prompts/semantic-query"),
+    "websearch://prompts/semantic-query should be listed"
+  );
   assert.ok(resourceUris.includes("websearch://prompts/rerank"), "websearch://prompts/rerank should be listed");
   assert.ok(resourceUris.includes("websearch://prompts/cleanup"), "websearch://prompts/cleanup should be listed");
 
-  parseResource("websearch://progress", await client.readResource({ uri: "websearch://progress" }));
+  const progressResource = parseResource("websearch://progress", await client.readResource({ uri: "websearch://progress" }));
+  assert.ok(JSON.stringify(progressResource).includes("QUERY_GENERATED"), "progress resource should document QUERY_GENERATED");
+  parseResource("websearch://tool-choice", await client.readResource({ uri: "websearch://tool-choice" }));
+  parseResource(
+    "websearch://prompts/semantic-query",
+    await client.readResource({ uri: "websearch://prompts/semantic-query" })
+  );
   parseResource(
     "websearch://prompts/rerank",
     await client.readResource({ uri: "websearch://prompts/rerank" })
@@ -98,11 +118,14 @@ async function verifyHappyPathSmoke(): Promise<void> {
 
   const prompts = await client.listPrompts();
   const promptNames = prompts.prompts.map((prompt) => prompt.name);
+  assert.ok(promptNames.includes("semantic-query"), "semantic-query prompt should be listed");
   assert.ok(promptNames.includes("rerank"), "rerank prompt should be listed");
   assert.ok(promptNames.includes("cleanup"), "cleanup prompt should be listed");
 
+  const semanticQueryPrompt = await client.getPrompt({ name: "semantic-query" });
   const rerankPrompt = await client.getPrompt({ name: "rerank" });
   const cleanupPrompt = await client.getPrompt({ name: "cleanup" });
+  assert.ok(JSON.stringify(semanticQueryPrompt).includes("WEBSEARCH_OPENAI_QUERY_MODEL"));
   assert.ok(JSON.stringify(rerankPrompt).includes("WEBSEARCH_OPENAI_RERANK_MODEL"));
   assert.ok(JSON.stringify(cleanupPrompt).includes("WEBSEARCH_OPENAI_NOISE_MODEL"));
 
@@ -193,6 +216,25 @@ function assertProgressIncludes(stage: string): void {
   );
 }
 
+function assertContractDocumentsSemanticSearch(contract: {
+  tools?: Array<{ name?: unknown; description?: unknown }>;
+  progressStages?: unknown[];
+  toolChoice?: unknown;
+} | undefined): void {
+  const tools = contract?.tools ?? [];
+  const search = tools.find((tool) => tool.name === "search");
+  const semanticSearch = tools.find((tool) => tool.name === "semantic_search");
+
+  assert.ok(search, "contract should document search");
+  assert.ok(semanticSearch, "contract should document semantic_search");
+  assert.match(String(search.description), /classic|direct-query/i);
+  assert.match(String(search.description), /intent/i);
+  assert.match(String(semanticSearch.description), /recommended default/i);
+  assert.match(String(semanticSearch.description), /natural-language/i);
+  assert.ok(contract?.progressStages?.includes("QUERY_GENERATED"), "contract should document QUERY_GENERATED");
+  assert.ok(JSON.stringify(contract?.toolChoice).includes("semantic_search"), "contract should include tool-choice guidance");
+}
+
 function assertTypedErrorData(data: Record<string, unknown>): void {
   assert.equal(data.schemaVersion, "v1");
   assert.equal(typeof data.errorCode, "string");
@@ -245,10 +287,11 @@ function staleRuntimeMessage(field: string): string {
   return `${field} is missing from the MCP response. This usually means the client is connected to a stale Docker image; rebuild and restart with docker compose up --build.`;
 }
 
-function parseResource(uri: string, read: Awaited<ReturnType<Client["readResource"]>>): void {
+function parseResource(uri: string, read: Awaited<ReturnType<Client["readResource"]>>): unknown {
   const text = read.contents[0] && "text" in read.contents[0] ? read.contents[0].text : undefined;
   assert.equal(typeof text, "string", `${uri} should be a text resource`);
   assert.doesNotThrow(() => JSON.parse(text ?? ""), `${uri} should parse as JSON`);
+  return JSON.parse(text ?? "");
 }
 
 function extractFirstTextContent(result: Awaited<ReturnType<Client["callTool"]>>): string {
