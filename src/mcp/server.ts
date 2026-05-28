@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { RuntimeConfig } from "../config.js";
 import { registerWebsearchPrompts } from "./prompts.js";
 import { registerWebsearchResources } from "./resources.js";
+import { registerContractTool } from "./tools/contract.js";
 import { registerSearchTool } from "./tools/search.js";
 
 export function createWebsearchMcpServer(config: RuntimeConfig): McpServer {
@@ -12,6 +13,7 @@ export function createWebsearchMcpServer(config: RuntimeConfig): McpServer {
   });
 
   registerSearchTool(server, config);
+  registerContractTool(server);
   registerWebsearchResources(server);
   registerWebsearchPrompts(server);
 

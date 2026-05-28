@@ -5,6 +5,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 
 import type { RuntimeConfig } from "./config.js";
 import { createWebsearchMcpServer } from "./mcp/server.js";
+import { WEBSEARCH_CONTRACT_VERSION, WEBSEARCH_TOOL_NAMES } from "./mcp/tools/contract.js";
 
 export function createHttpApp(config: RuntimeConfig): Express {
   const app = express();
@@ -14,7 +15,9 @@ export function createHttpApp(config: RuntimeConfig): Express {
   app.get("/healthz", (_req, res) => {
     res.json({
       service: "websearch-mcp",
-      status: "healthy"
+      status: "healthy",
+      contractVersion: WEBSEARCH_CONTRACT_VERSION,
+      tools: [...WEBSEARCH_TOOL_NAMES]
     });
   });
 
