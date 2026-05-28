@@ -218,6 +218,83 @@ test("semantic_search query generation failures return typed safe MCP errors and
   assert.equal(JSON.stringify(logs).includes("sk-test-secret"), false);
 });
 
+test("semantic_search pipeline failures after query generation keep the failing search stage", async () => {
+  const notifications: unknown[] = [];
+  const logs: unknown[] = [];
+  let handler:
+    | ((
+        input: { intent: string; n?: number },
+        extra: {
+          _meta?: { progressToken?: string | number };
+          sendNotification: (notification: unknown) => Promise<void>;
+        }
+      ) => Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; structuredContent?: unknown }>)
+    | undefined;
+  const server = {
+    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+      handler = registeredHandler;
+    }
+  } as unknown as McpServer;
+
+  registerSemanticSearchTool(
+    server,
+    runtimeConfig(),
+    async () => {
+      throw new Error("SearXNG HTTP 500");
+    },
+    async ({ intent }) => ({
+      intent,
+      selectedQuery: {
+        query: "MCP progress notifications",
+        rationale: "Targets docs."
+      },
+      rejectedQueries: [],
+      model: "gpt-5.4-mini-query-test"
+    }),
+    {
+      requestIdFactory: () => "req-semantic-search-fail",
+      logSink: (event) => logs.push(event)
+    }
+  );
+
+  assert.ok(handler);
+  const result = await handler(
+    { intent: "Find MCP progress docs", n: 1 },
+    {
+      _meta: { progressToken: "semantic-search-failed" },
+      sendNotification: async (notification: unknown) => {
+        notifications.push(notification);
+      }
+    }
+  );
+
+  const expectedError = {
+    schemaVersion: "v1",
+    status: "error",
+    errorCode: WebsearchErrorCode.SearchBackendError,
+    stage: "search",
+    retryable: true,
+    safeMessage: "Search backend failed; retry later."
+  };
+  assert.equal(result.isError, true);
+  assert.deepEqual(result.structuredContent, expectedError);
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { message: string } }).params.message),
+    ["SEARCH_START", "QUERY_GENERATED", "SEARCH_FAILED"]
+  );
+  assert.deepEqual((notifications[2] as { params: { _meta: unknown } }).params._meta, {
+    stage: "SEARCH_FAILED",
+    failedStage: "search",
+    errorCode: WebsearchErrorCode.SearchBackendError,
+    retryable: true,
+    safeMessage: "Search backend failed; retry later."
+  });
+  assert.deepEqual(
+    logs.map((event) => (event as { event: string; stage: string }).stage),
+    ["SEARCH_START", "QUERY_GENERATED", "search"]
+  );
+});
+
 function response(): SearchPipelineResponse {
   return {
     schemaVersion: "v1",

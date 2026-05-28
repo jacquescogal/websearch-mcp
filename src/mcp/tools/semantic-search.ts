@@ -65,6 +65,7 @@ export function registerSemanticSearchTool(
       const progress = createSearchProgressReporter(extra, {
         total: SEMANTIC_SEARCH_PROGRESS_TOTAL
       });
+      let fallbackStage: WebsearchErrorStage = "query_generation";
       const logger = createSearchLifecycleLogger({
         query: input.intent,
         requested: input.n,
@@ -85,6 +86,7 @@ export function registerSemanticSearchTool(
         await progress.notifyQueryGenerated({
           model: generated.model
         });
+        fallbackStage = "search";
         const response = await pipeline(
           {
             query: generated.selectedQuery.query,
@@ -125,7 +127,7 @@ export function registerSemanticSearchTool(
           structuredContent: response
         };
       } catch (error) {
-        const mcpError = toMcpSearchError(error, "query_generation");
+        const mcpError = toMcpSearchError(error, fallbackStage);
         const data = mcpError.data as {
           errorCode: WebsearchErrorCode;
           stage: WebsearchErrorStage;
