@@ -51,7 +51,7 @@ The roadmap continues phase numbering from v1.0.
 
 ### Phase 6: URL Crawl-Clean Tool and Contract Updates
 
-**Goal:** As an MCP agent client, I want to provide a URL and receive cleaned mostly full page text with transparent metadata, so that I can inspect known sources without running a search first.
+**Goal:** As a local MCP agent client, I want to provide a URL and receive cleaned mostly full page text with transparent metadata, so that I can inspect known sources without running a search first.
 **Mode:** mvp
 
 **Requirements:** URL-01, URL-02, URL-03, URL-04, URL-05, URL-06, URL-07, CONTRACT-01, CONTRACT-02, CONTRACT-03, CONTRACT-04, CONTRACT-05
