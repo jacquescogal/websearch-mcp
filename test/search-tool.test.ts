@@ -29,6 +29,21 @@ test("trims query and accepts explicit n", () => {
   assert.deepEqual(parsed, { query: "mcp runtime", n: 2 });
 });
 
+test("trims optional intent and rejects blank intent", () => {
+  const parsed = schema.parse({
+    query: "mcp runtime",
+    intent: "  find stable progress-token docs  ",
+    n: 2
+  });
+
+  assert.deepEqual(parsed, {
+    query: "mcp runtime",
+    intent: "find stable progress-token docs",
+    n: 2
+  });
+  assert.throws(() => schema.parse({ query: "mcp runtime", intent: "   " }), /intent/i);
+});
+
 test("defaults n to five when omitted", () => {
   const parsed = schema.parse({ query: "mcp runtime" });
 
@@ -351,6 +366,71 @@ test("search tool emits SEARCH_START then delegates to the injected pipeline", a
     status: "partial",
     counts: response.meta.counts
   });
+});
+
+test("classic search accepts optional intent without query generation progress", async () => {
+  const response: SearchPipelineResponse = {
+    ...emptyResponse("partial"),
+    query: "mcp runtime",
+    meta: {
+      ...emptyResponse("partial").meta,
+      semantic: {
+        intent: "find stable progress-token docs"
+      }
+    }
+  };
+  const calls: SearchInput[] = [];
+  const notifications: unknown[] = [];
+  let handler:
+    | ((
+        input: SearchInput,
+        extra: {
+          _meta?: { progressToken?: string | number };
+          sendNotification: (notification: unknown) => Promise<void>;
+        }
+      ) => Promise<{ structuredContent: unknown }>)
+    | undefined;
+  const server = {
+    registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+      handler = registeredHandler;
+    }
+  } as unknown as McpServer;
+
+  registerSearchTool(server, config(), async (input, context) => {
+    calls.push(input);
+    await context?.onProgress?.({ stage: "SEARCH_RESULTS", counts: { searched: 1 } });
+    return response;
+  });
+
+  assert.ok(handler);
+  const result = await handler(
+    { query: "mcp runtime", intent: "find stable progress-token docs", n: 2 },
+    {
+      _meta: { progressToken: "search-intent" },
+      sendNotification: async (notification: unknown) => {
+        notifications.push(notification);
+      }
+    }
+  );
+
+  assert.deepEqual(calls, [
+    {
+      query: "mcp runtime",
+      intent: "find stable progress-token docs",
+      n: 2
+    }
+  ]);
+  assert.deepEqual(result.structuredContent, response);
+  assert.deepEqual(
+    notifications.map((notification) => (notification as { params: { message: string } }).params.message),
+    ["SEARCH_START", "SEARCH_RESULTS", "SEARCH_COMPLETE"]
+  );
+  assert.equal(
+    notifications.some(
+      (notification) => (notification as { params: { message: string } }).params.message === "QUERY_GENERATED"
+    ),
+    false
+  );
 });
 
 test("search tool emits full ordered progress lifecycle from the pipeline", async () => {
@@ -765,6 +845,97 @@ test("search pipeline reranks before selecting results and crawlCandidates", asy
   assert.equal(response.status, "complete");
   assert.equal(response.meta.reranking.selected.length, 2);
   assert.equal(response.meta.reranking.rejected[0]?.candidateId, "result-3");
+});
+
+test("classic search intent keeps executed query fixed while shaping rerank, cleanup, and metadata", async () => {
+  const searchCalls: Array<{ query: string; limit: number }> = [];
+  const rerankCalls: Array<{ query: string; intent?: string }> = [];
+  const cleanupCalls: Array<{ query: string; intent?: string }> = [];
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async (_config, options) => {
+      searchCalls.push({ query: options.query, limit: options.limit });
+      return candidates();
+    },
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async ({ query, intent }) => {
+      rerankCalls.push({ query, intent });
+      return {
+        selected: [
+          {
+            candidateId: "result-2",
+            rank: 1,
+            score: 0.95,
+            reason: "Matches intent.",
+            evidence: ["progress tokens"]
+          }
+        ],
+        rejected: [],
+        metadata: {
+          status: "ranked",
+          model: "gpt-5.4-mini-test",
+          candidateCount: 3,
+          selected: [
+            {
+              candidateId: "result-2",
+              rank: 1,
+              score: 0.95,
+              reason: "Matches intent.",
+              evidence: ["progress tokens"]
+            }
+          ],
+          rejected: []
+        }
+      };
+    },
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}`,
+      httpStatus: 200,
+      durationMs: 1,
+      attempts: 1
+    }),
+    cleanupCandidates: async ({ query, intent, candidates }) => {
+      cleanupCalls.push({ query, intent });
+      return {
+        retained: [
+          {
+            candidateId: candidates[0]?.candidateId ?? "result-2",
+            answerSnippet: "Progress notifications use structured progress tokens.",
+            evidenceExcerpt: "Progress notifications include a progress token and stage.",
+            citationUrl: candidates[0]?.url ?? "https://example.com/server",
+            qualityScore: 0.93,
+            intentMatch: "high",
+            reason: "Directly answers the supplied intent."
+          }
+        ],
+        filtered: [],
+        metadata: {
+          status: "cleaned",
+          model: "gpt-5.4-mini-test",
+          retainedCount: 1,
+          filteredSummary: { total: 0, byReason: {} }
+        }
+      };
+    }
+  });
+
+  const response = await pipeline({
+    query: "mcp runtime",
+    intent: "find stable progress-token docs",
+    n: 1
+  });
+
+  assert.deepEqual(searchCalls, [{ query: "mcp runtime", limit: 20 }]);
+  assert.deepEqual(rerankCalls, [{ query: "mcp runtime", intent: "find stable progress-token docs" }]);
+  assert.deepEqual(cleanupCalls, [{ query: "mcp runtime", intent: "find stable progress-token docs" }]);
+  assert.deepEqual(response.meta.semantic, { intent: "find stable progress-token docs" });
+  assert.equal("generatedQuery" in (response.meta.semantic ?? {}), false);
+  assert.equal(response.results[0]?.snippet, "Progress notifications use structured progress tokens.");
+  assert.equal(response.results[0]?.intentMatch, "high");
 });
 
 test("search pipeline fails before outbound search when privacy rotation cannot be created", async () => {

@@ -56,6 +56,34 @@ test("rerank returns selected and rejected metadata from a schema-shaped OpenAI 
   ]);
 });
 
+test("rerank includes optional intent in model input when provided", async () => {
+  const requests: unknown[] = [];
+  await rerankCandidates({
+    query: "mcp runtime",
+    intent: "find progress token docs",
+    candidates: candidates(),
+    config: config(),
+    client: fakeClient(
+      {
+        selected: [
+          {
+            candidateId: "result-1",
+            rank: 1,
+            score: 0.9,
+            reason: "Matches intent.",
+            evidence: ["progress token docs"]
+          }
+        ],
+        rejected: []
+      },
+      requests
+    )
+  });
+
+  const body = requests[0] as { input: string };
+  assert.equal(JSON.parse(body.input).intent, "find progress token docs");
+});
+
 test("rerank rejects unknown selected candidate IDs", async () => {
   await assert.rejects(
     rerankCandidates({
@@ -232,10 +260,13 @@ test("OpenAI timeout errors fail without returning original-order fallback data"
   );
 });
 
-function fakeClient(outputParsed: unknown) {
+function fakeClient(outputParsed: unknown, requests: unknown[] = []) {
   return {
     responses: {
-      parse: async () => ({ output_parsed: outputParsed })
+      parse: async (body: unknown) => {
+        requests.push(body);
+        return { output_parsed: outputParsed };
+      }
     }
   };
 }

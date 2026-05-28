@@ -21,6 +21,7 @@ export function createSearchInputSchema(config: {
 }) {
   return z.object({
     query: z.string().trim().min(1, "query must be a non-empty string"),
+    intent: z.string().trim().min(1, "intent must be a non-empty string").optional(),
     n: z
       .number()
       .int("n must be an integer")

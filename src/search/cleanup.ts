@@ -23,6 +23,7 @@ export type OpenAICleanupClient = {
 
 export type CleanupCandidatesInput = {
   query: string;
+  intent?: string;
   candidates: CrawledCandidate[];
   config: RuntimeConfig;
   client?: OpenAICleanupClient;
@@ -62,6 +63,7 @@ export async function cleanupCandidates(input: CleanupCandidatesInput): Promise<
         instructions: cleanupDeveloperInstructions,
         input: JSON.stringify({
           query: input.query,
+          intent: input.intent,
           excerptLimit: input.config.cleanExcerptMaxChars,
           candidates: input.candidates.map(toModelCandidate)
         }),
@@ -89,16 +91,38 @@ export async function cleanupCandidates(input: CleanupCandidatesInput): Promise<
     throw new CleanupModelError(`OpenAI cleanup failed: ${sanitizeError(error)}`);
   }
 
-  validateCleanupDecision(parsed, input.candidates, input.config);
+  const normalized = normalizeCleanupDecision(parsed);
+  validateCleanupDecision(normalized, input.candidates, input.config, input.intent);
 
   return {
-    retained: parsed.retained,
-    filtered: parsed.filtered,
+    retained: normalized.retained,
+    filtered: normalized.filtered,
     metadata: {
       status: "cleaned",
       model,
-      retainedCount: parsed.retained.length,
-      filteredSummary: summarizeFiltered(parsed.filtered)
+      retainedCount: normalized.retained.length,
+      filteredSummary: summarizeFiltered(normalized.filtered)
+    }
+  };
+}
+
+function normalizeCleanupDecision(decision: CleanupDecision): CleanupResult {
+  return {
+    retained: decision.retained.map((retained) => ({
+      candidateId: retained.candidateId,
+      ...(retained.answerSnippet ? { answerSnippet: retained.answerSnippet } : {}),
+      evidenceExcerpt: retained.evidenceExcerpt,
+      citationUrl: retained.citationUrl,
+      qualityScore: retained.qualityScore,
+      ...(retained.intentMatch ? { intentMatch: retained.intentMatch } : {}),
+      reason: retained.reason
+    })),
+    filtered: decision.filtered,
+    metadata: {
+      status: "cleaned",
+      model: "",
+      retainedCount: decision.retained.length,
+      filteredSummary: summarizeFiltered(decision.filtered)
     }
   };
 }
@@ -135,9 +159,10 @@ function toModelCandidate(candidate: CrawledCandidate) {
 }
 
 function validateCleanupDecision(
-  decision: CleanupDecision,
+  decision: CleanupResult,
   candidates: CrawledCandidate[],
-  config: RuntimeConfig
+  config: RuntimeConfig,
+  intent?: string
 ): void {
   const candidatesById = new Map(candidates.map((candidate) => [candidate.candidateId, candidate]));
   const retainedIds = new Set<string>();
@@ -161,6 +186,21 @@ function validateCleanupDecision(
     }
     if (retained.citationUrl !== candidate.url) {
       throw new CleanupInvariantError(`citation URL must match candidate URL for ${retained.candidateId}`);
+    }
+    if (intent && !retained.answerSnippet) {
+      throw new CleanupInvariantError(`intent-aware retained result requires answerSnippet for ${retained.candidateId}`);
+    }
+    if (intent && !retained.intentMatch) {
+      throw new CleanupInvariantError(`intent-aware retained result requires intentMatch for ${retained.candidateId}`);
+    }
+    if (
+      intent &&
+      retained.intentMatch === "low" &&
+      !/\b(partial|diagnostic)\b/i.test(retained.reason)
+    ) {
+      throw new CleanupInvariantError(
+        `low intent-match retained result requires partial or diagnostic reason for ${retained.candidateId}`
+      );
     }
     retainedIds.add(retained.candidateId);
   }

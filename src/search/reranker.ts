@@ -16,6 +16,7 @@ export type OpenAIRerankClient = {
 
 export type RerankCandidatesInput = {
   query: string;
+  intent?: string;
   candidates: SearchCandidate[];
   config: RuntimeConfig;
   client?: OpenAIRerankClient;
@@ -61,6 +62,7 @@ export async function rerankCandidates(input: RerankCandidatesInput): Promise<Re
         instructions: rerankDeveloperInstructions,
         input: JSON.stringify({
           query: input.query,
+          intent: input.intent,
           candidates: input.candidates.map(toModelCandidate)
         }),
         text: {

@@ -50,6 +50,103 @@ test("cleanup returns retained evidence excerpts and filtered metadata from sche
   assert.deepEqual(result.metadata.filteredSummary.byReason, { boilerplate: 1 });
 });
 
+test("cleanup requires answerSnippet and intentMatch for intent-aware retained results", async () => {
+  await assert.rejects(
+    cleanupCandidates({
+      query: "mcp runtime",
+      intent: "find progress-token docs",
+      candidates: crawledCandidates(),
+      config: config(),
+      client: fakeClient({
+        retained: [
+          {
+            candidateId: "result-1",
+            evidenceExcerpt: "MCP runtime evidence from the crawled page.",
+            citationUrl: "https://example.com/runtime",
+            qualityScore: 0.91,
+            reason: "Directly answers the intent."
+          }
+        ],
+        filtered: []
+      })
+    }),
+    (error) => error instanceof CleanupInvariantError && /requires answerSnippet/.test(error.message)
+  );
+
+  const result = await cleanupCandidates({
+    query: "mcp runtime",
+    intent: "find progress-token docs",
+    candidates: crawledCandidates(),
+    config: config(),
+    client: fakeClient({
+      retained: [
+        {
+          candidateId: "result-1",
+          answerSnippet: "Progress tokens are documented in the MCP runtime page.",
+          evidenceExcerpt: "MCP runtime evidence from the crawled page.",
+          citationUrl: "https://example.com/runtime",
+          qualityScore: 0.91,
+          intentMatch: "high",
+          reason: "Directly answers the intent."
+        }
+      ],
+      filtered: []
+    })
+  });
+
+  assert.equal(result.retained[0]?.answerSnippet, "Progress tokens are documented in the MCP runtime page.");
+  assert.equal(result.retained[0]?.intentMatch, "high");
+});
+
+test("cleanup rejects low intent-match retained output unless marked partial or diagnostic", async () => {
+  await assert.rejects(
+    cleanupCandidates({
+      query: "mcp runtime",
+      intent: "find progress-token docs",
+      candidates: crawledCandidates(),
+      config: config(),
+      client: fakeClient({
+        retained: [
+          {
+            candidateId: "result-1",
+            answerSnippet: "Weakly related runtime material.",
+            evidenceExcerpt: "MCP runtime evidence from the crawled page.",
+            citationUrl: "https://example.com/runtime",
+            qualityScore: 0.4,
+            intentMatch: "low",
+            reason: "Weak match."
+          }
+        ],
+        filtered: []
+      })
+    }),
+    (error) => error instanceof CleanupInvariantError && /low intent-match/.test(error.message)
+  );
+
+  const result = await cleanupCandidates({
+    query: "mcp runtime",
+    intent: "find progress-token docs",
+    candidates: crawledCandidates(),
+    config: config(),
+    client: fakeClient({
+      retained: [
+        {
+          candidateId: "result-1",
+          answerSnippet: "Weakly related runtime material.",
+          evidenceExcerpt: "MCP runtime evidence from the crawled page.",
+          citationUrl: "https://example.com/runtime",
+          qualityScore: 0.4,
+          intentMatch: "low",
+          reason: "Partial diagnostic retention requested by caller context."
+        }
+      ],
+      filtered: []
+    })
+  });
+
+  assert.equal(result.retained[0]?.intentMatch, "low");
+});
+
 test("cleanup fails clearly when OpenAI key or noise model config is missing", async () => {
   await assert.rejects(
     cleanupCandidates({
@@ -260,8 +357,22 @@ test("cleanup rejects unknown IDs, retained-filtered overlap, citation URL misma
 function fakeClient(outputParsed: unknown) {
   return {
     responses: {
-      parse: async () => ({ output_parsed: outputParsed })
+      parse: async () => ({ output_parsed: normalizeCleanupFixture(outputParsed) })
     }
+  };
+}
+
+function normalizeCleanupFixture(outputParsed: unknown): unknown {
+  if (!outputParsed || typeof outputParsed !== "object" || !Array.isArray((outputParsed as { retained?: unknown }).retained)) {
+    return outputParsed;
+  }
+  return {
+    ...(outputParsed as Record<string, unknown>),
+    retained: ((outputParsed as { retained: Array<Record<string, unknown>> }).retained).map((item) => ({
+      answerSnippet: null,
+      intentMatch: null,
+      ...item
+    }))
   };
 }
 

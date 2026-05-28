@@ -9,7 +9,8 @@ const resultSchema = z.object({
   citationUrl: z.string(),
   source: z.literal("searxng"),
   score: z.number().optional(),
-  crawlStatus: z.enum(["success", "failed"])
+  crawlStatus: z.enum(["success", "failed"]),
+  intentMatch: z.enum(["high", "medium", "low"]).optional()
 });
 
 const countsSchema = z.object({

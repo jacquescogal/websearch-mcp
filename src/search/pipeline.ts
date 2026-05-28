@@ -26,6 +26,7 @@ import type {
 type SearchExecutor = typeof searchSearxng;
 type RerankExecutor = (input: {
   query: string;
+  intent?: string;
   candidates: SearchCandidate[];
   config: RuntimeConfig;
 }) => Promise<RerankResult>;
@@ -74,6 +75,7 @@ export function createSearchPipeline(
     });
     const reranked = await runRerank({
       query: input.query,
+      intent: input.intent,
       candidates,
       config
     });
@@ -93,6 +95,7 @@ export function createSearchPipeline(
     const crawlCandidates = selectedPool.map((ranking) => toCrawlCandidate(ranking, candidatesById));
     const assembly = await assembleCleanResults({
       query: input.query,
+      intent: input.intent,
       requestedCount: input.n,
       selected: selectedPool,
       candidatesById,
@@ -133,6 +136,7 @@ export function createSearchPipeline(
         crawling: toCrawlMetadata(assembly.crawled),
         cleanup: assembly.cleanup.metadata,
         counts,
+        semantic: input.intent ? { intent: input.intent } : undefined,
         debug: toDebugMetadata(config, assembly.cleanup, assembly.crawled, crawlCandidates)
       }
     };
@@ -148,6 +152,7 @@ export function createSearchPipeline(
 
 type AssemblyContext = {
   query: string;
+  intent?: string;
   requestedCount: number;
   selected: RerankedCandidate[];
   candidatesById: Map<string, SearchCandidate>;
@@ -178,6 +183,7 @@ async function assembleCleanResults(
   crawled.push(...firstPassCrawled);
   const firstPassCleanup = await cleanupCandidatesBestEffort({
     query: context.query,
+    intent: context.intent,
     candidates: firstPassCrawled,
     config: context.config,
     cleanupCandidateBatch
@@ -203,6 +209,7 @@ async function assembleCleanResults(
     crawled.push(...fallbackCrawled);
     const fallbackCleanup = await cleanupCandidatesBestEffort({
       query: context.query,
+      intent: context.intent,
       candidates: fallbackCrawled,
       config: context.config,
       cleanupCandidateBatch
@@ -238,6 +245,7 @@ async function assembleCleanResults(
 
 async function cleanupCandidatesBestEffort(input: {
   query: string;
+  intent?: string;
   candidates: CrawledCandidate[];
   config: RuntimeConfig;
   cleanupCandidateBatch: CleanupCandidatesExecutor;
@@ -245,6 +253,7 @@ async function cleanupCandidatesBestEffort(input: {
   try {
     return await input.cleanupCandidateBatch({
       query: input.query,
+      intent: input.intent,
       candidates: input.candidates,
       config: input.config
     });
@@ -428,6 +437,8 @@ function toPipelineResult(
     title: candidate.title,
     url: candidate.url,
     snippet: candidate.snippet,
+    ...(retained.intentMatch ? { intentMatch: retained.intentMatch } : {}),
+    ...(retained.answerSnippet ? { snippet: retained.answerSnippet } : {}),
     evidenceExcerpt: retained.evidenceExcerpt,
     citationUrl: retained.citationUrl,
     source: "searxng",

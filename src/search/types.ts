@@ -1,6 +1,7 @@
 export type SearchInput = {
   query: string;
   n: number;
+  intent?: string;
 };
 
 export type SearchCandidate = {
@@ -28,6 +29,7 @@ export type SearchPipelineResult = {
   source: "searxng";
   score?: number;
   crawlStatus: CrawlStatus;
+  intentMatch?: IntentMatch;
 };
 
 export type RerankedCandidate = {
@@ -50,6 +52,17 @@ export type RerankMetadata = {
   candidateCount: number;
   selected: RerankedCandidate[];
   rejected: RejectedCandidate[];
+};
+
+export type IntentMatch = "high" | "medium" | "low";
+
+export type SearchSemanticMetadata = {
+  intent: string;
+  generatedQuery?: {
+    query: string;
+    rationale: string;
+    model: string;
+  };
 };
 
 export type CrawlCandidate = {
@@ -119,9 +132,11 @@ export type CleanupReasonCode =
 
 export type RetainedCleanupDecision = {
   candidateId: string;
+  answerSnippet?: string;
   evidenceExcerpt: string;
   citationUrl: string;
   qualityScore: number;
+  intentMatch?: IntentMatch;
   reason: string;
 };
 
@@ -151,6 +166,7 @@ export type CleanupResult = {
 
 export type CleanupCandidatesExecutor = (input: {
   query: string;
+  intent?: string;
   candidates: CrawledCandidate[];
   config: import("../config.js").RuntimeConfig;
 }) => Promise<CleanupResult>;
@@ -197,6 +213,7 @@ export type SearchPipelineResponse = {
     crawling: CrawlMetadata;
     cleanup: CleanupMetadata;
     counts: SearchPipelineCounts;
+    semantic?: SearchSemanticMetadata;
     debug?: SearchDebugMetadata;
   };
 };
