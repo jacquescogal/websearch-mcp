@@ -1,5 +1,5 @@
 import type { RuntimeConfig } from "../config.js";
-import { cleanupCandidates } from "./cleanup.js";
+import { CleanupModelError, cleanupCandidates } from "./cleanup.js";
 import { classifyCrawlFailure, crawlWithCrawl4ai } from "./crawl4ai-client.js";
 import { createLocalSearchRateLimiter, createPrivacyRotationStore } from "./privacy-rotation.js";
 import { rerankCandidates, type RerankResult } from "./reranker.js";
@@ -176,10 +176,11 @@ async function assembleCleanResults(
   const firstPass = context.crawlCandidates.slice(0, Math.min(context.requestedCount, context.config.crawlMaxPages));
   const firstPassCrawled = await crawlSelectedCandidates(firstPass, crawlCandidate, context.config);
   crawled.push(...firstPassCrawled);
-  const firstPassCleanup = await cleanupCandidateBatch({
+  const firstPassCleanup = await cleanupCandidatesBestEffort({
     query: context.query,
     candidates: firstPassCrawled,
-    config: context.config
+    config: context.config,
+    cleanupCandidateBatch
   });
   cleanupModel = firstPassCleanup.metadata.model;
   retained.push(...firstPassCleanup.retained);
@@ -200,10 +201,11 @@ async function assembleCleanResults(
     const fallbackCrawled = await crawlSelectedCandidates([fallbackCandidate], crawlCandidate, context.config);
     fallbackCrawledCount += fallbackCrawled.length;
     crawled.push(...fallbackCrawled);
-    const fallbackCleanup = await cleanupCandidateBatch({
+    const fallbackCleanup = await cleanupCandidatesBestEffort({
       query: context.query,
       candidates: fallbackCrawled,
-      config: context.config
+      config: context.config,
+      cleanupCandidateBatch
     });
     cleanupModel = fallbackCleanup.metadata.model;
     retained.push(...fallbackCleanup.retained);
@@ -231,6 +233,45 @@ async function assembleCleanResults(
     crawled,
     cleanup,
     fallbackCrawledCount
+  };
+}
+
+async function cleanupCandidatesBestEffort(input: {
+  query: string;
+  candidates: CrawledCandidate[];
+  config: RuntimeConfig;
+  cleanupCandidateBatch: CleanupCandidatesExecutor;
+}): Promise<CleanupResult> {
+  try {
+    return await input.cleanupCandidateBatch({
+      query: input.query,
+      candidates: input.candidates,
+      config: input.config
+    });
+  } catch (error) {
+    if (!(error instanceof CleanupModelError)) {
+      throw error;
+    }
+    return cleanupFailureResult(input.candidates, input.config.openaiNoiseModel ?? "");
+  }
+}
+
+function cleanupFailureResult(candidates: CrawledCandidate[], model: string): CleanupResult {
+  const filtered = candidates.map((candidate) => ({
+    candidateId: candidate.candidateId,
+    reasonCode: "cleanup_failed" as const,
+    reason: "Cleanup model failed; retry later."
+  }));
+
+  return {
+    retained: [],
+    filtered,
+    metadata: {
+      status: "cleaned",
+      model,
+      retainedCount: 0,
+      filteredSummary: summarizeFiltered(filtered)
+    }
   };
 }
 
