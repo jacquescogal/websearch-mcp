@@ -102,7 +102,7 @@ Plans:
 
 ### Phase 4: MCP Contract, Resources, Observability, and Verification
 
-**Goal:** The server exposes the full MCP contract, stable progress-token documentation, prompt templates, structured errors, logs, and verification coverage.
+**Goal:** As a developer integrating with the MCP server, I want to access the full MCP contract, stable progress-token documentation, prompt templates, structured errors, logs, and verification coverage, so that I can build, debug, and validate my integration reliably.
 **Mode:** mvp
 
 **Requirements:** MCP-02, MCP-03, MCP-04, MCP-05, PROG-02, PROG-03, PROG-04, PRIV-03, PERF-03, PERF-04
