@@ -1,6 +1,6 @@
 # Websearch MCP
 
-Local-first Streamable HTTP MCP service for web search workflows. Phase 3 provides a Dockerized runtime, SearXNG-backed strict-safe search, crawl4ai page scraping, OpenAI structured reranking, model-based cleanup, and hourly local privacy rotation.
+Local-first Streamable HTTP MCP service for web search workflows. The runtime provides a Dockerized MCP server, SearXNG-backed strict-safe search, crawl4ai page scraping, OpenAI structured reranking, model-based cleanup, a tool-visible v1 contract, and hourly local privacy rotation.
 
 The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. It is a local MCP server intended to return relevant web evidence through bounded, transparent request pipelines.
 
@@ -27,7 +27,7 @@ curl -fsS http://127.0.0.1:3000/healthz
 Expected response:
 
 ```json
-{"service":"websearch-mcp","status":"healthy"}
+{"service":"websearch-mcp","status":"healthy","contractVersion":"v1","tools":["search","contract"]}
 ```
 
 ## MCP Endpoint
@@ -64,31 +64,36 @@ npm ci
 MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp
 ```
 
-The normal smoke client connects to `/mcp`, lists tools, calls `search`, checks `schemaVersion: "v1"` structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `rerank` and `cleanup` prompts.
+The normal smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status` in both text and structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `rerank` and `cleanup` prompts.
 
-For the typed-error smoke path, start the server with an intentionally incomplete OpenAI rerank configuration, such as omitting `WEBSEARCH_OPENAI_RERANK_MODEL`, then run:
-
-```bash
-MCP_URL=http://127.0.0.1:3000/mcp WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true npm run smoke:mcp
-```
-
-or:
+For the typed-error smoke path, run:
 
 ```bash
-MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp:typed-error
+npm run smoke:mcp:typed-error
 ```
 
-That mode expects `search` to fail and verifies typed error data with `errorCode`, `stage`, `retryable`, and `safeMessage`.
+That command builds the project, starts a temporary local MCP server on `127.0.0.1:31337` with an intentionally unreachable SearXNG URL, calls `search`, and verifies typed error data with `schemaVersion`, `status: "error"`, `errorCode`, `stage`, `retryable`, `safeMessage`, and `SEARCH_FAILED` progress. Override the temporary port with `WEBSEARCH_SMOKE_MANAGED_PORT`.
+
+To test a manually misconfigured running server instead, disable managed mode:
+
+```bash
+MCP_URL=http://127.0.0.1:3000/mcp WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR=false npm run smoke:mcp
+```
+
+If smoke output says `schemaVersion` or `status` is missing, the client is probably connected to a stale Docker image. Stop the stack and rebuild with `docker compose up --build`.
 
 ## Search Tool Contract
 
-The MCP server exposes one search tool:
+The MCP server exposes two tools:
 
 - `search`
   - `query`: non-empty string
   - `n`: optional integer result count
   - default result count: `5`
   - maximum result count: `20` by default through `WEBSEARCH_MAX_RESULTS`
+- `contract`
+  - no arguments
+  - returns the stable v1 contract for tool-only clients
 
 When the MCP client requests progress for a tool call, the server emits `SEARCH_START` before SearXNG search processing begins.
 
@@ -116,6 +121,8 @@ MCP clients can inspect the stable v1 contract through static JSON resources:
 
 The server also registers MCP prompt contracts named `rerank` and `cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
 
+Some MCP clients only show `tools/list` and `tools/call` in their UI. For those clients, call the `contract` tool. It returns the same v1 contract surface in `structuredContent`, including available methods (`tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`), tool names, resource URIs, prompt names, progress stages, typed error fields, and the safety boundary.
+
 Resource payloads are JSON objects with `schemaVersion: "v1"`. Human-readable fields use Markdown string values inside the JSON object. The resources and prompts describe only active runtime model prompts; there are no Phase 4 `search` or `crawl` prompt resources.
 
 The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. Prompt and resource contracts expose instructions and schema notes only; they do not log or expose API keys, raw query text, crawled page content, cleaned excerpts, or logs.
@@ -133,7 +140,7 @@ Progress uses a fixed `total: 6` sequence:
 5. `CLEANUP_COMPLETE`
 6. `SEARCH_COMPLETE`
 
-Execution failures emit one final `SEARCH_FAILED` progress event and throw typed MCP JSON-RPC error data with `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages.
+Execution failures emit one final `SEARCH_FAILED` progress event and return an MCP tool error result with `isError: true`. The error result includes JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages.
 
 Structured lifecycle logs are emitted as JSON objects with request ID, stage, status, duration, query hash, requested/returned counts, crawl failure counts, cleanup filtered counts, and error code when applicable. Logs do not include raw query text, crawled markdown, cleaned excerpts, API keys, or raw upstream provider messages.
 
