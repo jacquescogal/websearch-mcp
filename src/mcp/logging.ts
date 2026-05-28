@@ -1,11 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import type { SearchPipelineCounts, SearchPipelineProgressEvent, SearchPipelineStatus } from "../search/types.js";
+import type { SearchPipelineCounts, SearchPipelineStatus } from "../search/types.js";
 import type { WebsearchErrorCode, WebsearchErrorStage } from "./errors.js";
 
 export type SearchLogEvent = {
-  event: "search.start" | "search.stage" | "search.complete" | "search.failed";
+  event:
+    | "search.start"
+    | "search.stage"
+    | "search.complete"
+    | "search.failed"
+    | "semantic_search.start"
+    | "semantic_search.stage"
+    | "semantic_search.complete"
+    | "semantic_search.failed";
   requestId: string;
+  tool: "search" | "semantic_search";
   queryHash: string;
   stage: string;
   status: "started" | "stage_complete" | SearchPipelineStatus | "failed";
@@ -33,7 +42,7 @@ export type SearchLogSink = (event: SearchLogEvent) => void;
 export type SearchLifecycleLogger = {
   requestId: string;
   start: () => void;
-  stage: (event: SearchPipelineProgressEvent) => void;
+  stage: (event: { stage: string; counts?: Partial<SearchPipelineCounts> }) => void;
   complete: (event: { status: SearchPipelineStatus; counts: SearchPipelineCounts }) => void;
   failure: (event: {
     stage: WebsearchErrorStage | string;
@@ -61,17 +70,23 @@ export function createSearchLifecycleLogger(input: {
   requestId?: string;
   now?: () => number;
   sink?: SearchLogSink;
+  tool?: "search" | "semantic_search";
 }): SearchLifecycleLogger {
   const now = input.now ?? Date.now;
   const sink = input.sink ?? defaultSearchLogSink;
   const requestId = input.requestId ?? createSearchRequestId();
   const hash = queryHash(input.query);
+  const tool = input.tool ?? "search";
   const startedAt = now();
   let lastStageAt = startedAt;
+
+  const eventName = (suffix: "start" | "stage" | "complete" | "failed") =>
+    `${tool}.${suffix}` as SearchLogEvent["event"];
 
   const base = (event: SearchLogEvent["event"], stage: string, status: SearchLogEvent["status"]): SearchLogEvent => ({
     event,
     requestId,
+    tool,
     queryHash: hash,
     stage,
     status,
@@ -82,21 +97,21 @@ export function createSearchLifecycleLogger(input: {
   return {
     requestId,
     start: () => {
-      sink(base("search.start", "SEARCH_START", "started"));
+      sink(base(eventName("start"), "SEARCH_START", "started"));
     },
     stage: (event) => {
       const current = now();
-      const logEvent = withCounts(base("search.stage", event.stage, "stage_complete"), event.counts);
+      const logEvent = withCounts(base(eventName("stage"), event.stage, "stage_complete"), event.counts);
       logEvent.stageDurationMs = current - lastStageAt;
       lastStageAt = current;
       sink(logEvent);
     },
     complete: (event) => {
-      sink(withCounts(base("search.complete", "SEARCH_COMPLETE", event.status), event.counts));
+      sink(withCounts(base(eventName("complete"), "SEARCH_COMPLETE", event.status), event.counts));
     },
     failure: (event) => {
       sink({
-        ...base("search.failed", event.stage, "failed"),
+        ...base(eventName("failed"), event.stage, "failed"),
         errorCode: event.errorCode,
         retryable: event.retryable,
         safeMessage: event.safeMessage

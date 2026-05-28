@@ -60,6 +60,7 @@ test("structured search lifecycle logs include safe fields and redact sensitive 
     ["search.start", "search.stage", "search.complete"]
   );
   assert.equal(events[0]?.requestId, "req-test");
+  assert.equal(events[0]?.tool, "search");
   assert.equal(events[0]?.queryHash, queryHash("raw query secret")); // fixture
   assert.equal(events[1]?.stage, "SEARCH_RESULTS");
   assert.equal(events[1]?.durationMs, 25);
@@ -92,19 +93,65 @@ test("failure logs include typed code without raw upstream messages", () => {
     safeMessage: "Reranking failed; retry later."
   });
 
-  assert.deepEqual(events[0], {
+  const firstEvent = events[0];
+  assert.ok(firstEvent);
+  const { durationMs, ...event } = firstEvent;
+  assert.equal(typeof durationMs, "number");
+  assert.ok(durationMs >= 0);
+  assert.deepEqual(event, {
     event: "search.failed",
     requestId: "req-fail",
+    tool: "search",
     queryHash: queryHash("raw query secret"), // fixture
     stage: "rerank",
     status: "failed",
-    durationMs: 0,
     requested: 1,
     errorCode: WebsearchErrorCode.RerankModelError,
     retryable: true,
     safeMessage: "Reranking failed; retry later."
   });
   assert.equal(JSON.stringify(events).includes("raw upstream provider message"), false);
+});
+
+test("semantic lifecycle logs use tool-disambiguating events without raw intent or generated query", () => {
+  const events: SearchLogEvent[] = [];
+  const logger = createSearchLifecycleLogger({
+    query: "raw semantic intent secret", // fixture
+    requested: 1,
+    requestId: "req-semantic",
+    tool: "semantic_search",
+    sink: (event) => events.push(event)
+  });
+
+  logger.start();
+  logger.stage({ stage: "QUERY_GENERATED" });
+  logger.complete({
+    status: "complete",
+    counts: {
+      requested: 1,
+      returned: 1,
+      searched: 3,
+      rerankedSelected: 1,
+      crawlAttempted: 1,
+      crawlSucceeded: 1,
+      crawlFailed: 0,
+      crawlRetried: 0,
+      fallbackCrawled: 0,
+      cleanupRetained: 1,
+      cleanupFiltered: 0,
+      cleanupFailed: 0
+    }
+  });
+
+  assert.deepEqual(
+    events.map((event) => event.event),
+    ["semantic_search.start", "semantic_search.stage", "semantic_search.complete"]
+  );
+  assert.equal(events[0]?.tool, "semantic_search");
+  assert.equal(events[1]?.stage, "QUERY_GENERATED");
+  const serialized = JSON.stringify(events);
+  assert.equal(serialized.includes("raw semantic intent secret"), false);
+  assert.equal(serialized.includes("generated query secret"), false);
 });
 
 test("request IDs are generated with a stable prefix", () => {

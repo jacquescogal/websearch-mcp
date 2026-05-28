@@ -4,6 +4,7 @@ import type { SearchPipelineProgressEvent } from "../search/types.js";
 
 export const ProgressStage = {
   SearchStart: "SEARCH_START",
+  QueryGenerated: "QUERY_GENERATED",
   SearchResults: "SEARCH_RESULTS",
   RerankComplete: "RERANK_COMPLETE",
   CrawlComplete: "CRAWL_COMPLETE",
@@ -15,9 +16,11 @@ export const ProgressStage = {
 export type ProgressStage = (typeof ProgressStage)[keyof typeof ProgressStage];
 
 export const SEARCH_PROGRESS_TOTAL = 6;
+export const SEMANTIC_SEARCH_PROGRESS_TOTAL = 7;
 
 const progressByStage: Record<Exclude<ProgressStage, typeof ProgressStage.SearchFailed>, number> = {
   [ProgressStage.SearchStart]: 1,
+  [ProgressStage.QueryGenerated]: 2,
   [ProgressStage.SearchResults]: 2,
   [ProgressStage.RerankComplete]: 3,
   [ProgressStage.CrawlComplete]: 4,
@@ -40,20 +43,36 @@ export type SearchFailureProgress = {
   safeMessage: string;
 };
 
-export function createSearchProgressReporter(extra: ProgressContext): {
+type SearchProgressReporter = {
   notifyStart: () => Promise<void>;
+  notifyQueryGenerated: (meta?: Record<string, unknown>) => Promise<void>;
   onProgress: (event: SearchPipelineProgressEvent) => Promise<void>;
   notifyComplete: (event: Pick<SearchPipelineProgressEvent, "status" | "counts">) => Promise<void>;
   notifyFailed: (event: Omit<SearchFailureProgress, "stage">) => Promise<void>;
-} {
+};
+
+export function createSearchProgressReporter(extra: ProgressContext, options?: { total?: number }): SearchProgressReporter;
+export function createSearchProgressReporter(
+  extra: ProgressContext,
+  options: { total?: number } = {}
+): SearchProgressReporter {
+  const total = options.total ?? SEARCH_PROGRESS_TOTAL;
   let completeSent = false;
   return {
-    notifyStart: () => notifySearchStart(extra),
+    notifyStart: () =>
+      notifyProgress(extra, ProgressStage.SearchStart, progressByStage[ProgressStage.SearchStart], total, {
+        stage: ProgressStage.SearchStart
+      }),
+    notifyQueryGenerated: (meta = {}) =>
+      notifyProgress(extra, ProgressStage.QueryGenerated, 2, total, {
+        stage: ProgressStage.QueryGenerated,
+        ...meta
+      }),
     onProgress: async (event) => {
       if (event.stage === ProgressStage.SearchComplete) {
         completeSent = true;
       }
-      await notifySearchProgress(extra, event);
+      await notifySearchProgress(extra, event, total);
     },
     notifyComplete: async (event) => {
       if (completeSent) {
@@ -64,10 +83,10 @@ export function createSearchProgressReporter(extra: ProgressContext): {
         stage: ProgressStage.SearchComplete,
         status: event.status,
         counts: event.counts
-      });
+      }, total);
     },
     notifyFailed: (event) =>
-      notifyProgress(extra, ProgressStage.SearchFailed, SEARCH_PROGRESS_TOTAL, {
+      notifyProgress(extra, ProgressStage.SearchFailed, total, total, {
         stage: ProgressStage.SearchFailed,
         ...event
       })
@@ -75,12 +94,16 @@ export function createSearchProgressReporter(extra: ProgressContext): {
 }
 
 export async function notifySearchStart(extra: ProgressContext): Promise<void> {
-  await notifyProgress(extra, ProgressStage.SearchStart, progressByStage[ProgressStage.SearchStart], {
+  await notifyProgress(extra, ProgressStage.SearchStart, progressByStage[ProgressStage.SearchStart], SEARCH_PROGRESS_TOTAL, {
     stage: ProgressStage.SearchStart
   });
 }
 
-async function notifySearchProgress(extra: ProgressContext, event: SearchPipelineProgressEvent): Promise<void> {
+async function notifySearchProgress(
+  extra: ProgressContext,
+  event: SearchPipelineProgressEvent,
+  total: number
+): Promise<void> {
   const meta: Record<string, unknown> = {
     stage: event.stage
   };
@@ -90,13 +113,15 @@ async function notifySearchProgress(extra: ProgressContext, event: SearchPipelin
   if (event.counts) {
     meta.counts = event.counts;
   }
-  await notifyProgress(extra, event.stage, progressByStage[event.stage], meta);
+  const offset = total === SEMANTIC_SEARCH_PROGRESS_TOTAL ? 1 : 0;
+  await notifyProgress(extra, event.stage, progressByStage[event.stage] + offset, total, meta);
 }
 
 async function notifyProgress(
   extra: ProgressContext,
   stage: ProgressStage,
   progress: number,
+  total: number,
   meta: Record<string, unknown>
 ): Promise<void> {
   const progressToken = extra._meta?.progressToken;
@@ -109,7 +134,7 @@ async function notifyProgress(
     params: {
       progressToken,
       progress,
-      total: SEARCH_PROGRESS_TOTAL,
+      total,
       message: stage,
       _meta: meta
     }

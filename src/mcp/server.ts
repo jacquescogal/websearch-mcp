@@ -5,6 +5,7 @@ import { registerWebsearchPrompts } from "./prompts.js";
 import { registerWebsearchResources } from "./resources.js";
 import { registerContractTool } from "./tools/contract.js";
 import { registerSearchTool } from "./tools/search.js";
+import { registerSemanticSearchTool } from "./tools/semantic-search.js";
 
 export function createWebsearchMcpServer(config: RuntimeConfig): McpServer {
   const server = new McpServer({
@@ -13,6 +14,7 @@ export function createWebsearchMcpServer(config: RuntimeConfig): McpServer {
   });
 
   registerSearchTool(server, config);
+  registerSemanticSearchTool(server, config);
   registerContractTool(server);
   registerWebsearchResources(server);
   registerWebsearchPrompts(server);
