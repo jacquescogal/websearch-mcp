@@ -24,7 +24,7 @@ test("semantic query schema rejects more than 3 total candidates", () => {
           { query: "websearch progress token docs", rationale: "Overly specific." }
         ]
       }),
-    /at most 2/
+    /at most 3 total candidates/
   );
 });
 

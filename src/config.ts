@@ -13,6 +13,7 @@ export type RuntimeConfig = {
   crawlConcurrency: number;
   crawlMaxPages: number;
   openaiApiKey?: string;
+  openaiQueryModel?: string;
   openaiRerankModel?: string;
   openaiNoiseModel?: string;
   openaiTimeoutMs: number;
@@ -216,6 +217,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
     crawlConcurrency,
     crawlMaxPages,
     openaiApiKey: parseOptionalStringEnv(env.OPENAI_API_KEY),
+    openaiQueryModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_QUERY_MODEL),
     openaiRerankModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_RERANK_MODEL),
     openaiNoiseModel: parseOptionalStringEnv(env.WEBSEARCH_OPENAI_NOISE_MODEL),
     openaiTimeoutMs,
