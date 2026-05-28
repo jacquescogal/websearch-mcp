@@ -16,7 +16,7 @@ export const cleanupDecisionSchema = z.object({
     z.object({
       candidateId: z.string().min(1),
       evidenceExcerpt: z.string().min(1),
-      citationUrl: z.string().url(),
+      citationUrl: z.string().min(1),
       qualityScore: z.number().min(0).max(1),
       reason: z.string().min(1)
     })

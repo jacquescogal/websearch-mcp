@@ -133,7 +133,7 @@ test("cleanup treats invalid structured model output as a cleanup invariant erro
   );
 });
 
-test("cleanup rejects unknown IDs, retained-filtered overlap, overlong excerpts, and restricted retained output", async () => {
+test("cleanup rejects unknown IDs, retained-filtered overlap, citation URL mismatch, overlong excerpts, and restricted retained output", async () => {
   await assert.rejects(
     cleanupCandidates({
       query: "mcp runtime",
@@ -153,6 +153,27 @@ test("cleanup rejects unknown IDs, retained-filtered overlap, overlong excerpts,
       })
     }),
     (error) => error instanceof CleanupInvariantError && /unknown candidate ID.*missing-result/.test(error.message)
+  );
+
+  await assert.rejects(
+    cleanupCandidates({
+      query: "mcp runtime",
+      candidates: crawledCandidates(),
+      config: config(),
+      client: fakeClient({
+        retained: [
+          {
+            candidateId: "result-1",
+            evidenceExcerpt: "Valid evidence.",
+            citationUrl: "not-a-url",
+            qualityScore: 0.8,
+            reason: "Citation does not match."
+          }
+        ],
+        filtered: []
+      })
+    }),
+    (error) => error instanceof CleanupInvariantError && /citation URL must match candidate URL.*result-1/.test(error.message)
   );
 
   await assert.rejects(
