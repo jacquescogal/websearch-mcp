@@ -78,6 +78,10 @@ export function buildContractToolPayload(): ContractToolPayload {
       {
         uri: WebsearchResourceUri.CleanupPrompt,
         description: `Active ${cleanup.promptName} prompt contract and reason codes.`
+      },
+      {
+        uri: WebsearchResourceUri.UrlCleanupPrompt,
+        description: "Active url-cleanup prompt contract and removed-artifact reason codes."
       }
     ],
     prompts: [
@@ -92,6 +96,10 @@ export function buildContractToolPayload(): ContractToolPayload {
       {
         name: cleanup.promptName,
         description: "Active cleanup prompt contract."
+      },
+      {
+        name: "url-cleanup",
+        description: "Active URL cleanup prompt contract."
       }
     ],
     methods: ["tools/list", "tools/call", "resources/list", "resources/read", "prompts/list", "prompts/get"],
@@ -112,6 +120,11 @@ export function buildContractToolPayload(): ContractToolPayload {
         name: "Advanced exact query with intent-aware evidence",
         tool: "search",
         arguments: toolChoice.advancedClassicIntent.inputExample
+      },
+      {
+        name: "Known URL inspection",
+        tool: "crawl_url",
+        arguments: toolChoice.crawlUrl.inputExample
       }
     ],
     typedErrorFields: ["errorCode", "stage", "retryable", "safeMessage"],

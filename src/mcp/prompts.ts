@@ -3,7 +3,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   buildCleanupPromptResource,
   buildRerankPromptResource,
-  buildSemanticQueryPromptResource
+  buildSemanticQueryPromptResource,
+  buildUrlCleanupPromptResource
 } from "./resources.js";
 
 export function registerWebsearchPrompts(server: McpServer): void {
@@ -66,12 +67,33 @@ export function registerWebsearchPrompts(server: McpServer): void {
       ]
     })
   );
+
+  server.registerPrompt(
+    "url-cleanup",
+    {
+      title: "URL Cleanup Prompt Contract",
+      description: "Active URL cleanup developer instructions, model env var, schema notes, and validation constraints."
+    },
+    () => ({
+      description: "Active URL cleanup prompt contract for Websearch MCP.",
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: promptContractMarkdown(buildUrlCleanupPromptResource())
+          }
+        }
+      ]
+    })
+  );
 }
 
 type PromptContractPayload =
   | ReturnType<typeof buildSemanticQueryPromptResource>
   | ReturnType<typeof buildRerankPromptResource>
-  | ReturnType<typeof buildCleanupPromptResource>;
+  | ReturnType<typeof buildCleanupPromptResource>
+  | ReturnType<typeof buildUrlCleanupPromptResource>;
 
 function promptContractMarkdown(payload: PromptContractPayload): string {
   return [

@@ -27,7 +27,7 @@ curl -fsS http://127.0.0.1:3000/healthz
 Expected response:
 
 ```json
-{"service":"websearch-mcp","status":"healthy","contractVersion":"v1","tools":["search","semantic_search","contract"]}
+{"service":"websearch-mcp","status":"healthy","contractVersion":"v1","tools":["search","semantic_search","crawl_url","contract"]}
 ```
 
 ## MCP Endpoint
@@ -64,7 +64,7 @@ npm ci
 MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp
 ```
 
-The normal smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status` in both text and structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `semantic-query`, `rerank`, and `cleanup` prompts. It also verifies that `semantic_search`, `QUERY_GENERATED`, and semantic versus classic tool-choice guidance are discoverable without requiring a live semantic model call.
+The normal smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status` in both text and structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `semantic-query`, `rerank`, `cleanup`, and `url-cleanup` prompts. It also verifies that `semantic_search`, `crawl_url`, `QUERY_GENERATED`, and semantic versus classic versus URL tool-choice guidance are discoverable without requiring a live semantic model call.
 
 For the typed-error smoke path, run:
 
@@ -84,7 +84,7 @@ If smoke output says `schemaVersion` or `status` is missing, the client is proba
 
 ## Search Tool Contract
 
-The MCP server exposes three tools:
+The MCP server exposes four tools:
 
 - `search`
   - `query`: non-empty string
@@ -97,9 +97,23 @@ The MCP server exposes three tools:
   - `n`: optional integer result count
   - default result count: `5`
   - maximum result count: `20` by default through `WEBSEARCH_MAX_RESULTS`
+- `crawl_url`
+  - `url`: required absolute public HTTP or HTTPS URL
+  - crawls and cleans one known source URL directly
+  - does not run search or reranking
+  - returns mostly-full Markdown-like `cleanedText` plus crawl and cleanup metadata
 - `contract`
   - no arguments
   - returns the stable v1 contract for tool-only clients
+
+Tool choice:
+
+| Tool | Use When | Query Generation | Search | Rerank | Main Output |
+| --- | --- | --- | --- | --- | --- |
+| `semantic_search` | Natural-language agent task where the server should craft the query. | Runs once | Runs SearXNG | Runs | Search results with snippets, evidence, and semantic metadata |
+| `search` | Exact keyword search or client-controlled query execution. | Skipped | Runs SearXNG | Runs | Search results with snippets and evidence |
+| `search` with `intent` | Exact query must run unchanged, but evidence should follow a natural-language intent. | Skipped | Runs SearXNG | Runs with intent | Intent-aware snippets and evidence |
+| `crawl_url` | Known URL inspection where the client already has the source URL. | Skipped | Skipped | Skipped | Mostly-full Markdown-like `cleanedText` |
 
 Use `semantic_search` as the recommended default for agent-style natural-language tasks. The server converts the intent into one optimized SearXNG query, runs the normal bounded search pipeline, and returns the same response shape as `search` with semantic metadata.
 
@@ -151,6 +165,18 @@ Advanced clients can call `search({ query, intent, n })` when the exact query mu
 
 Rejected semantic query candidates are debug-only. Default semantic response metadata exposes only the selected generated query, model, and rationale.
 
+Use `crawl_url` for direct known-source inspection. It validates the URL, crawls it through crawl4ai, removes dirty artifacts such as navigation, scripts, ads, duplicate page chrome, and cookie banners, then returns mostly-full Markdown-like `cleanedText`.
+
+```json
+{
+  "url": "https://example.com/source"
+}
+```
+
+`crawl_url` response statuses are `complete`, `partial`, and `empty`. `complete` means crawl and cleanup succeeded with non-empty `cleanedText`. `partial` is reserved for materially incomplete but still useful cleaned page bodies. `empty` means crawl and cleanup completed but no usable page body remained, or the crawl itself failed in a completed empty response. Cleanup model/config/schema failures return typed tool errors instead of raw crawled markdown.
+
+`crawl_url` metadata includes `sourceUrl`, title, crawl status, HTTP status, duration, attempts, cleanup status, cleanup model, removed-artifact filter summary, warnings, and counts such as `crawlAttempted`, `crawlSucceeded`, `crawlFailed`, `crawlRetried`, `cleanupSucceeded`, and `cleanupFailed`.
+
 When the MCP client requests progress for a tool call, the server emits `SEARCH_START` before SearXNG search processing begins.
 
 Runtime search requests always send SearXNG `format=json` and `safesearch=2`. JSON search output must stay enabled in the repo-owned `searxng/settings.yml` for the Compose stack.
@@ -176,8 +202,9 @@ MCP clients can inspect the stable v1 contract through static JSON resources:
 - `websearch://prompts/semantic-query` documents the active semantic query developer instructions, `WEBSEARCH_OPENAI_QUERY_MODEL`, fallback model behavior, schema notes, and validation constraints.
 - `websearch://prompts/rerank` documents the active rerank developer instructions, `WEBSEARCH_OPENAI_RERANK_MODEL`, reason codes, schema notes, and validation constraints.
 - `websearch://prompts/cleanup` documents the active cleanup developer instructions, `WEBSEARCH_OPENAI_NOISE_MODEL`, reason codes, schema notes, and validation constraints.
+- `websearch://prompts/url-cleanup` documents the active URL cleanup developer instructions, `WEBSEARCH_OPENAI_NOISE_MODEL`, removed-artifact reason codes, mostly-full `cleanedText` schema notes, and validation constraints.
 
-The server also registers MCP prompt contracts named `semantic-query`, `rerank`, and `cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
+The server also registers MCP prompt contracts named `semantic-query`, `rerank`, `cleanup`, and `url-cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
 
 Some MCP clients only show `tools/list` and `tools/call` in their UI. For those clients, call the `contract` tool. It returns the same v1 contract surface in `structuredContent`, including available methods (`tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`), tool names, resource URIs, prompt names, progress stages, typed error fields, and the safety boundary.
 
@@ -208,9 +235,16 @@ Classic `search` progress uses a fixed `total: 6` sequence:
 6. `CLEANUP_COMPLETE`
 7. `SEARCH_COMPLETE`
 
-Execution failures emit one final `SEARCH_FAILED` progress event and return an MCP tool error result with `isError: true`. The error result includes JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages. Retryable cleanup model-call failures that can be represented per candidate are completed responses instead, with `cleanup_failed` metadata and final `SEARCH_COMPLETE`.
+`crawl_url` progress uses `total: 4`:
 
-Structured lifecycle logs are emitted as JSON objects with request ID, stage, status, duration, query hash, requested/returned counts, crawl failure counts, cleanup filtered counts, and error code when applicable. Logs do not include raw query text, crawled markdown, cleaned excerpts, API keys, or raw upstream provider messages.
+1. `CRAWL_URL_START`
+2. `CRAWL_URL_FETCHED`
+3. `CRAWL_URL_CLEANED`
+4. `CRAWL_URL_COMPLETE`
+
+Search execution failures emit one final `SEARCH_FAILED` progress event. Direct URL failures emit one final `CRAWL_URL_FAILED` progress event. Tool error results include JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages. Retryable search cleanup model-call failures that can be represented per candidate are completed responses instead, with `cleanup_failed` metadata and final `SEARCH_COMPLETE`. `crawl_url` cleanup model failures are typed errors and do not return raw uncleaned page text as success.
+
+Structured lifecycle logs are emitted as JSON objects with request ID, stage, status, duration, query hash or URL hash, requested/returned counts, crawl failure counts, cleanup filtered counts, and error code when applicable. Logs do not include raw query text, raw URL strings, crawled markdown, cleanedText, cleaned excerpts, API keys, or raw upstream provider messages.
 
 Final local verification:
 
@@ -261,7 +295,7 @@ Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables a
 
 The service intentionally has no stdio transport, stdio wrapper, or stdio bridge.
 
-The service also intentionally has no legacy SSE endpoint, direct URL crawl tool, database, browser UI, or authentication layer. Those concerns are reserved for later phases.
+The service also intentionally has no legacy SSE endpoint, database, browser UI, or authentication layer. Those concerns are reserved for later phases.
 
 ## Stop
 

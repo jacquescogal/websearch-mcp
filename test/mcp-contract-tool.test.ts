@@ -46,6 +46,7 @@ test("registers a tool-visible v1 contract surface for tool-only clients", async
       recommendedDefault?: { tool?: string; inputExample?: Record<string, unknown> };
       classicSearch?: { tool?: string; inputExample?: Record<string, unknown> };
       advancedClassicIntent?: { tool?: string; inputExample?: Record<string, unknown>; queryGeneration?: string };
+      crawlUrl?: { tool?: string; inputExample?: Record<string, unknown>; queryGeneration?: string; search?: string; rerank?: string };
     };
     examples?: Array<{ tool?: string; arguments?: Record<string, unknown> }>;
     typedErrorFields?: string[];
@@ -53,7 +54,8 @@ test("registers a tool-visible v1 contract surface for tool-only clients", async
   };
 
   assert.equal(payload.schemaVersion, "v1");
-  assert.deepEqual(payload.tools?.map((tool) => tool.name), ["search", "semantic_search", "contract"]);
+  assert.deepEqual(payload.tools?.map((tool) => tool.name), ["search", "semantic_search", "crawl_url", "contract"]);
+  assert.match(String(payload.tools?.find((tool) => tool.name === "crawl_url")?.description), /known-source URL inspection/i);
   assert.match(String(payload.tools?.find((tool) => tool.name === "semantic_search")?.description), /recommended default/i);
   assert.match(String(payload.tools?.find((tool) => tool.name === "search")?.description), /classic direct-query/i);
   assert.match(String(payload.tools?.find((tool) => tool.name === "search")?.description), /optional intent/i);
@@ -62,9 +64,15 @@ test("registers a tool-visible v1 contract surface for tool-only clients", async
     "websearch://prompts/cleanup",
     "websearch://prompts/rerank",
     "websearch://prompts/semantic-query",
+    "websearch://prompts/url-cleanup",
     "websearch://tool-choice"
   ]);
-  assert.deepEqual(payload.prompts?.map((prompt) => prompt.name).sort(), ["cleanup", "rerank", "semantic-query"]);
+  assert.deepEqual(payload.prompts?.map((prompt) => prompt.name).sort(), [
+    "cleanup",
+    "rerank",
+    "semantic-query",
+    "url-cleanup"
+  ]);
   assert.deepEqual(payload.methods, [
     "tools/list",
     "tools/call",
@@ -76,12 +84,19 @@ test("registers a tool-visible v1 contract surface for tool-only clients", async
   assert.ok(payload.progressStages?.includes("QUERY_GENERATED"));
   assert.ok(payload.progressStages?.includes("SEARCH_COMPLETE"));
   assert.ok(payload.progressStages?.includes("SEARCH_FAILED"));
+  assert.ok(payload.progressStages?.includes("CRAWL_URL_COMPLETE"));
+  assert.ok(payload.progressStages?.includes("CRAWL_URL_FAILED"));
   assert.equal(payload.toolChoice?.recommendedDefault?.tool, "semantic_search");
   assert.equal(payload.toolChoice?.classicSearch?.tool, "search");
   assert.equal(payload.toolChoice?.advancedClassicIntent?.tool, "search");
   assert.equal(payload.toolChoice?.advancedClassicIntent?.queryGeneration, "skipped");
+  assert.equal(payload.toolChoice?.crawlUrl?.tool, "crawl_url");
+  assert.equal(payload.toolChoice?.crawlUrl?.queryGeneration, "skipped");
+  assert.equal(payload.toolChoice?.crawlUrl?.search, "skipped");
+  assert.equal(payload.toolChoice?.crawlUrl?.rerank, "skipped");
   assert.ok(payload.examples?.some((example) => example.tool === "semantic_search"));
   assert.ok(payload.examples?.some((example) => example.tool === "search" && "intent" in (example.arguments ?? {})));
+  assert.ok(payload.examples?.some((example) => example.tool === "crawl_url" && "url" in (example.arguments ?? {})));
   assert.deepEqual(payload.typedErrorFields, ["errorCode", "stage", "retryable", "safeMessage"]);
   assert.match(String(payload.safetyBoundary), /not a proxy/i);
   assert.match(String(payload.safetyBoundary), /does not bypass/i);

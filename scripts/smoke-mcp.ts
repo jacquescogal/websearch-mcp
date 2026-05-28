@@ -6,6 +6,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const expectTypedError = process.env.WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR === "true";
+const selectedTool = process.env.WEBSEARCH_SMOKE_TOOL === "crawl_url" ? "crawl_url" : "search";
+const smokeUrl = process.env.WEBSEARCH_SMOKE_URL ?? "https://example.com/";
 const managedTypedError =
   expectTypedError && process.env.WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR !== "false";
 const managedServer = managedTypedError ? await startManagedTypedErrorServer() : undefined;
@@ -25,6 +27,8 @@ try {
 
   if (expectTypedError) {
     await verifyTypedErrorSmoke();
+  } else if (selectedTool === "crawl_url") {
+    await verifyCrawlUrlSmoke();
   } else {
     await verifyHappyPathSmoke();
   }
@@ -41,6 +45,7 @@ async function verifyHappyPathSmoke(): Promise<void> {
     "search tool should be listed"
   );
   assert.ok(toolNames.includes("semantic_search"), "semantic_search tool should be listed");
+  assert.ok(toolNames.includes("crawl_url"), "crawl_url tool should be listed");
   assert.ok(toolNames.includes("contract"), "contract tool should be listed");
 
   const contract = await client.callTool({ name: "contract", arguments: {} });
@@ -99,6 +104,7 @@ async function verifyHappyPathSmoke(): Promise<void> {
   );
   assert.ok(resourceUris.includes("websearch://prompts/rerank"), "websearch://prompts/rerank should be listed");
   assert.ok(resourceUris.includes("websearch://prompts/cleanup"), "websearch://prompts/cleanup should be listed");
+  assert.ok(resourceUris.includes("websearch://prompts/url-cleanup"), "websearch://prompts/url-cleanup should be listed");
 
   const progressResource = parseResource("websearch://progress", await client.readResource({ uri: "websearch://progress" }));
   assert.ok(JSON.stringify(progressResource).includes("QUERY_GENERATED"), "progress resource should document QUERY_GENERATED");
@@ -115,19 +121,26 @@ async function verifyHappyPathSmoke(): Promise<void> {
     "websearch://prompts/cleanup",
     await client.readResource({ uri: "websearch://prompts/cleanup" })
   );
+  parseResource(
+    "websearch://prompts/url-cleanup",
+    await client.readResource({ uri: "websearch://prompts/url-cleanup" })
+  );
 
   const prompts = await client.listPrompts();
   const promptNames = prompts.prompts.map((prompt) => prompt.name);
   assert.ok(promptNames.includes("semantic-query"), "semantic-query prompt should be listed");
   assert.ok(promptNames.includes("rerank"), "rerank prompt should be listed");
   assert.ok(promptNames.includes("cleanup"), "cleanup prompt should be listed");
+  assert.ok(promptNames.includes("url-cleanup"), "url-cleanup prompt should be listed");
 
   const semanticQueryPrompt = await client.getPrompt({ name: "semantic-query" });
   const rerankPrompt = await client.getPrompt({ name: "rerank" });
   const cleanupPrompt = await client.getPrompt({ name: "cleanup" });
+  const urlCleanupPrompt = await client.getPrompt({ name: "url-cleanup" });
   assert.ok(JSON.stringify(semanticQueryPrompt).includes("WEBSEARCH_OPENAI_QUERY_MODEL"));
   assert.ok(JSON.stringify(rerankPrompt).includes("WEBSEARCH_OPENAI_RERANK_MODEL"));
   assert.ok(JSON.stringify(cleanupPrompt).includes("WEBSEARCH_OPENAI_NOISE_MODEL"));
+  assert.ok(JSON.stringify(urlCleanupPrompt).includes("WEBSEARCH_OPENAI_NOISE_MODEL"));
 
   console.log(
     JSON.stringify(
@@ -148,12 +161,13 @@ async function verifyHappyPathSmoke(): Promise<void> {
 }
 
 async function verifyTypedErrorSmoke(): Promise<void> {
+  const toolCall =
+    selectedTool === "crawl_url"
+      ? { name: "crawl_url", arguments: { url: smokeUrl } }
+      : { name: "search", arguments: { query: "mcp typed error", n: 1 } };
   try {
     const result = await client.callTool(
-      {
-        name: "search",
-        arguments: { query: "mcp typed error", n: 1 }
-      },
+      toolCall,
       undefined,
       {
         onprogress: (event) => {
@@ -164,12 +178,13 @@ async function verifyTypedErrorSmoke(): Promise<void> {
     if (result.isError === true) {
       const data = extractErrorData(result);
       assertTypedErrorData(data);
-      assertProgressIncludes("SEARCH_FAILED");
+      assertProgressIncludes(selectedTool === "crawl_url" ? "CRAWL_URL_FAILED" : "SEARCH_FAILED");
 
       console.log(
         JSON.stringify(
           {
             mode: "typed-error",
+            tool: selectedTool,
             mcpUrl: mcpUrl.toString(),
             managed: managedTypedError,
             progress: progressEvents,
@@ -184,14 +199,15 @@ async function verifyTypedErrorSmoke(): Promise<void> {
   } catch (error) {
     const data = extractErrorData(error);
     assertTypedErrorData(data);
-    assertProgressIncludes("SEARCH_FAILED");
+    assertProgressIncludes(selectedTool === "crawl_url" ? "CRAWL_URL_FAILED" : "SEARCH_FAILED");
 
-    console.log(
-      JSON.stringify(
-        {
-          mode: "typed-error",
-          mcpUrl: mcpUrl.toString(),
-          progress: progressEvents,
+      console.log(
+        JSON.stringify(
+          {
+            mode: "typed-error",
+            tool: selectedTool,
+            mcpUrl: mcpUrl.toString(),
+            progress: progressEvents,
           error: data
         },
         null,
@@ -206,6 +222,58 @@ async function verifyTypedErrorSmoke(): Promise<void> {
       "Use WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR=true for a deterministic temporary server, or restart the " +
       "target with a broken SearXNG URL. If a normal smoke response is missing schemaVersion or status, " +
       "you may be testing a stale Docker image; rebuild with docker compose up --build."
+  );
+}
+
+async function verifyCrawlUrlSmoke(): Promise<void> {
+  const result = await client.callTool(
+    {
+      name: "crawl_url",
+      arguments: { url: smokeUrl }
+    },
+    undefined,
+    {
+      onprogress: (event) => {
+        progressEvents.push(event);
+      }
+    }
+  );
+
+  assertProgressIncludes("CRAWL_URL_START");
+  assertProgressIncludes("CRAWL_URL_COMPLETE");
+  assert.notEqual(result.isError, true);
+
+  const structured = result.structuredContent as
+    | {
+        schemaVersion?: unknown;
+        status?: unknown;
+        sourceUrl?: unknown;
+        cleanedText?: unknown;
+        meta?: { counts?: unknown };
+      }
+    | undefined;
+  assert.equal(structured?.schemaVersion, "v1");
+  assert.equal(typeof structured?.status, "string");
+  assert.equal(structured?.sourceUrl, new URL(smokeUrl).toString());
+
+  console.log(
+    JSON.stringify(
+      {
+        mode: "happy-path",
+        tool: "crawl_url",
+        mcpUrl: mcpUrl.toString(),
+        progress: progressEvents,
+        structured: {
+          schemaVersion: structured?.schemaVersion,
+          status: structured?.status,
+          sourceUrl: structured?.sourceUrl,
+          cleanedTextLength: typeof structured?.cleanedText === "string" ? structured.cleanedText.length : 0,
+          counts: structured?.meta?.counts
+        }
+      },
+      null,
+      2
+    )
   );
 }
 
@@ -224,15 +292,20 @@ function assertContractDocumentsSemanticSearch(contract: {
   const tools = contract?.tools ?? [];
   const search = tools.find((tool) => tool.name === "search");
   const semanticSearch = tools.find((tool) => tool.name === "semantic_search");
+  const crawlUrl = tools.find((tool) => tool.name === "crawl_url");
 
   assert.ok(search, "contract should document search");
   assert.ok(semanticSearch, "contract should document semantic_search");
+  assert.ok(crawlUrl, "contract should document crawl_url");
   assert.match(String(search.description), /classic|direct-query/i);
   assert.match(String(search.description), /intent/i);
   assert.match(String(semanticSearch.description), /recommended default/i);
   assert.match(String(semanticSearch.description), /natural-language/i);
+  assert.match(String(crawlUrl.description), /known-source URL inspection/i);
   assert.ok(contract?.progressStages?.includes("QUERY_GENERATED"), "contract should document QUERY_GENERATED");
+  assert.ok(contract?.progressStages?.includes("CRAWL_URL_COMPLETE"), "contract should document CRAWL_URL_COMPLETE");
   assert.ok(JSON.stringify(contract?.toolChoice).includes("semantic_search"), "contract should include tool-choice guidance");
+  assert.ok(JSON.stringify(contract?.toolChoice).includes("crawl_url"), "contract should include crawl_url guidance");
 }
 
 function assertTypedErrorData(data: Record<string, unknown>): void {

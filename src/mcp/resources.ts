@@ -3,9 +3,16 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { cleanupDeveloperInstructions } from "../prompts/cleanup.js";
 import { rerankDeveloperInstructions } from "../prompts/rerank.js";
 import { semanticQueryDeveloperInstructions } from "../prompts/semantic-query.js";
+import { urlCleanupDeveloperInstructions } from "../prompts/url-cleanup.js";
 import { cleanupReasonCodeSchema } from "../search/cleanup-schema.js";
 import { rejectedReasonCodeSchema } from "../search/rerank-schema.js";
-import { ProgressStage, SEARCH_PROGRESS_TOTAL, SEMANTIC_SEARCH_PROGRESS_TOTAL } from "./progress.js";
+import { urlCleanupRemovedReasonCodeSchema } from "../search/url-cleanup-schema.js";
+import {
+  CRAWL_URL_PROGRESS_TOTAL,
+  ProgressStage,
+  SEARCH_PROGRESS_TOTAL,
+  SEMANTIC_SEARCH_PROGRESS_TOTAL
+} from "./progress.js";
 
 const RESOURCE_MIME_TYPE = "application/json";
 
@@ -14,7 +21,8 @@ export const WebsearchResourceUri = {
   ToolChoice: "websearch://tool-choice",
   SemanticQueryPrompt: "websearch://prompts/semantic-query",
   RerankPrompt: "websearch://prompts/rerank",
-  CleanupPrompt: "websearch://prompts/cleanup"
+  CleanupPrompt: "websearch://prompts/cleanup",
+  UrlCleanupPrompt: "websearch://prompts/url-cleanup"
 } as const;
 
 export function registerWebsearchResources(server: McpServer): void {
@@ -41,6 +49,13 @@ export function registerWebsearchResources(server: McpServer): void {
     "Cleanup Prompt Contract",
     () => buildCleanupPromptResource()
   );
+  registerJsonResource(
+    server,
+    "url-cleanup-prompt-contract",
+    WebsearchResourceUri.UrlCleanupPrompt,
+    "URL Cleanup Prompt Contract",
+    () => buildUrlCleanupPromptResource()
+  );
 }
 
 export function buildProgressResource() {
@@ -61,6 +76,12 @@ export function buildProgressResource() {
     ProgressStage.CleanupComplete,
     ProgressStage.SearchComplete
   ];
+  const crawlUrlStages = [
+    ProgressStage.CrawlUrlStart,
+    ProgressStage.CrawlUrlFetched,
+    ProgressStage.CrawlUrlCleaned,
+    ProgressStage.CrawlUrlComplete
+  ];
 
   return {
     schemaVersion: "v1",
@@ -76,8 +97,13 @@ export function buildProgressResource() {
       stages: semanticSearchStages,
       queryGeneratedStage: ProgressStage.QueryGenerated
     },
+    crawlUrl: {
+      total: CRAWL_URL_PROGRESS_TOTAL,
+      stages: crawlUrlStages,
+      failureStage: ProgressStage.CrawlUrlFailed
+    },
     descriptionMarkdown:
-      "`search` progress uses a fixed six-step sequence. `semantic_search` uses seven steps by inserting `QUERY_GENERATED` between `SEARCH_START` and `SEARCH_RESULTS`. Details are in `_meta`. The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions.",
+      "`search` progress uses a fixed six-step sequence. `semantic_search` uses seven steps by inserting `QUERY_GENERATED` between `SEARCH_START` and `SEARCH_RESULTS`. `crawl_url` uses four steps for direct URL fetch and cleanup, ending in `CRAWL_URL_COMPLETE` or `CRAWL_URL_FAILED`. Details are in `_meta`. The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions.",
     metaFields: [
       "stage",
       "status",
@@ -130,6 +156,17 @@ export function buildToolChoiceResource() {
       },
       queryGeneration: "skipped"
     },
+    crawlUrl: {
+      tool: "crawl_url",
+      useWhen: "Known URL inspection where the client already has the source URL and wants mostly-full cleaned page text.",
+      inputExample: {
+        url: "https://example.com/source"
+      },
+      queryGeneration: "skipped",
+      search: "skipped",
+      rerank: "skipped",
+      output: "mostly-full Markdown-like cleanedText"
+    },
     semanticMetadataMarkdown:
       "`semantic_search` responses include `meta.semantic.intent` and `meta.semantic.generatedQuery` with the selected query, model, and rationale. Rejected generated query candidates are debug-only and are not part of default response metadata."
   };
@@ -181,6 +218,23 @@ export function buildCleanupPromptResource() {
       "The cleanup model returns `retained` evidence with `candidateId`, `evidenceExcerpt`, `citationUrl`, `qualityScore`, and `reason`, plus `filtered` candidates with a stable `reasonCode`.",
     validationConstraintsMarkdown:
       "Retained and filtered IDs must come from crawled candidates, citation URL must match the crawled candidate URL, excerpts must stay within the configured limit, and restricted candidates cannot be retained.",
+    safetyBoundaryMarkdown:
+      "The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions."
+  };
+}
+
+export function buildUrlCleanupPromptResource() {
+  return {
+    schemaVersion: "v1",
+    resourceType: "prompt-contract",
+    promptName: "url-cleanup",
+    modelEnvVar: "WEBSEARCH_OPENAI_NOISE_MODEL",
+    developerInstructions: urlCleanupDeveloperInstructions,
+    reasonCodes: urlCleanupRemovedReasonCodeSchema.options,
+    schemaNotesMarkdown:
+      "The URL cleanup model returns mostly-full Markdown-like `cleanedText`, optional title, `status: cleaned`, removed artifact notes, and optional warnings for partial or incomplete crawls.",
+    validationConstraintsMarkdown:
+      "`cleanedText` may be empty only when the crawled content has no usable page body. The model must preserve useful page structure and must not summarize into search-style snippets.",
     safetyBoundaryMarkdown:
       "The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions."
   };
