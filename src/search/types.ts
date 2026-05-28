@@ -229,9 +229,15 @@ export type UrlCrawlCounts = {
   crawlSucceeded: number;
   crawlFailed: number;
   crawlRetried: number;
+  cleanupSucceeded: number;
   cleanupRetained: number;
   cleanupFiltered: number;
   cleanupFailed: number;
+};
+
+export type UrlCleanupRemovedItem = {
+  reasonCode: string;
+  description: string;
 };
 
 export type UrlCrawlMetadata = {
@@ -241,7 +247,10 @@ export type UrlCrawlMetadata = {
     status: "not_run" | "cleaned";
     model?: string;
     retainedCount: number;
-    filteredSummary: CleanupFilteredSummary;
+    filterSummary: {
+      removed: UrlCleanupRemovedItem[];
+    };
+    warnings?: string[];
   };
   counts: UrlCrawlCounts;
 };

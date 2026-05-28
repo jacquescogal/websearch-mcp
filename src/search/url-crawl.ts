@@ -1,5 +1,6 @@
 import type { RuntimeConfig } from "../config.js";
 import { classifyCrawlFailure, crawlWithCrawl4ai } from "./crawl4ai-client.js";
+import { cleanupUrlContent, type UrlCleanupResult } from "./url-cleanup.js";
 import type {
   CrawlCandidate,
   CrawlCandidateExecutor,
@@ -11,6 +12,11 @@ import { validateCrawlUrl } from "./url-validation.js";
 
 export type UrlCrawlDependencies = {
   crawlCandidate?: CrawlCandidateExecutor;
+  cleanupUrlContent?: (input: {
+    url: string;
+    crawled: CrawledCandidate;
+    config: RuntimeConfig;
+  }) => Promise<UrlCleanupResult>;
 };
 
 export function createUrlCrawlPipeline(
@@ -18,6 +24,9 @@ export function createUrlCrawlPipeline(
   dependencies: UrlCrawlDependencies = {}
 ): UrlCrawlPipeline {
   const crawlCandidate = dependencies.crawlCandidate ?? ((candidate) => crawlWithCrawl4ai(config, candidate));
+  const cleanupContent =
+    dependencies.cleanupUrlContent ??
+    ((input) => cleanupUrlContent({ url: input.url, crawled: input.crawled, config: input.config }));
 
   return async (input, context) => {
     const { url } = validateCrawlUrl(input.url);
@@ -34,51 +43,73 @@ export function createUrlCrawlPipeline(
       crawlSucceeded: crawled.status === "success" ? 1 : 0,
       crawlFailed: crawled.status === "failed" ? 1 : 0,
       crawlRetried: crawled.attempts > 1 ? 1 : 0,
+      cleanupSucceeded: 0,
       cleanupRetained: 0,
       cleanupFiltered: 0,
       cleanupFailed: 0
     };
-    const status: UrlCrawlStatus = crawled.status === "success" ? "partial" : "empty";
+    await context?.onProgress?.({
+      stage: "CRAWL_COMPLETE",
+      counts
+    });
+
+    if (crawled.status === "failed") {
+      const response = {
+        schemaVersion: "v1" as const,
+        status: "empty" as const,
+        sourceUrl: url,
+        title: crawled.title,
+        meta: {
+          sourceUrl: url,
+          crawling: toCrawlMetadata(crawled, counts),
+          cleanup: {
+            status: "not_run" as const,
+            retainedCount: 0,
+            filterSummary: {
+              removed: []
+            }
+          },
+          counts
+        }
+      };
+      await context?.onProgress?.({
+        stage: "URL_CRAWL_COMPLETE",
+        status: response.status,
+        counts
+      });
+      return response;
+    }
+
+    let cleanup: UrlCleanupResult;
+    try {
+      cleanup = await cleanupContent({ url, crawled, config });
+      counts.cleanupSucceeded = 1;
+      counts.cleanupRetained = cleanup.metadata.retainedCount;
+      counts.cleanupFiltered = cleanup.metadata.filterSummary.removed.length;
+    } catch (error) {
+      counts.cleanupFailed = 1;
+      throw error;
+    }
+
+    const status: UrlCrawlStatus = toUrlCrawlStatus(cleanup);
     const response = {
       schemaVersion: "v1" as const,
       status,
       sourceUrl: url,
-      title: crawled.title,
-      markdown: crawled.status === "success" ? crawled.markdown : undefined,
+      title: cleanup.title ?? crawled.title,
+      cleanedText: cleanup.cleanedText,
       meta: {
         sourceUrl: url,
-        crawling: {
-          attemptedCount: 1,
-          succeededCount: counts.crawlSucceeded,
-          failedCount: counts.crawlFailed,
-          candidates: [
-            {
-              candidateId: crawled.candidateId,
-              url: crawled.url,
-              title: crawled.title,
-              status: crawled.status,
-              httpStatus: crawled.httpStatus,
-              durationMs: crawled.durationMs,
-              attempts: crawled.attempts,
-              failureReason: crawled.failureReason,
-              error: crawled.error
-            }
-          ]
-        },
+        crawling: toCrawlMetadata(crawled, counts),
         cleanup: {
-          status: "not_run" as const,
-          retainedCount: 0,
-          filteredSummary: {
-            total: 0,
-            byReason: {}
-          }
+          ...cleanup.metadata
         },
         counts
       }
     };
 
     await context?.onProgress?.({
-      stage: "CRAWL_COMPLETE",
+      stage: "CLEANUP_COMPLETE",
       counts
     });
     await context?.onProgress?.({
@@ -89,6 +120,37 @@ export function createUrlCrawlPipeline(
 
     return response;
   };
+}
+
+function toCrawlMetadata(crawled: CrawledCandidate, counts: { crawlSucceeded: number; crawlFailed: number }) {
+  return {
+    attemptedCount: 1,
+    succeededCount: counts.crawlSucceeded,
+    failedCount: counts.crawlFailed,
+    candidates: [
+      {
+        candidateId: crawled.candidateId,
+        url: crawled.url,
+        title: crawled.title,
+        status: crawled.status,
+        httpStatus: crawled.httpStatus,
+        durationMs: crawled.durationMs,
+        attempts: crawled.attempts,
+        failureReason: crawled.failureReason,
+        error: crawled.error
+      }
+    ]
+  };
+}
+
+function toUrlCrawlStatus(cleanup: UrlCleanupResult): UrlCrawlStatus {
+  if (cleanup.cleanedText.trim().length === 0) {
+    return "empty";
+  }
+  if (cleanup.metadata.warnings?.some((warning) => /\b(partial|incomplete|truncated)\b/i.test(warning))) {
+    return "partial";
+  }
+  return "complete";
 }
 
 async function crawlWithRetry(
