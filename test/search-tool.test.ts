@@ -10,6 +10,7 @@ import {
   registerSearchTool
 } from "../src/mcp/tools/search.js";
 import { WebsearchErrorCode } from "../src/mcp/errors.js";
+import { CleanupConfigurationError, CleanupInvariantError } from "../src/search/cleanup.js";
 import { createSearchPipeline } from "../src/search/pipeline.js";
 import type { SearchCandidate, SearchInput, SearchPipeline, SearchPipelineResponse } from "../src/search/types.js";
 
@@ -483,6 +484,80 @@ test("search tool turns thrown pipeline failures into typed MCP tool errors and 
     retryable: true,
     safeMessage: "Local search rate limit exceeded; retry later."
   });
+});
+
+test("search tool keeps cleanup configuration and invariant failures as typed errors", async () => {
+  for (const scenario of [
+    {
+      error: new CleanupConfigurationError("WEBSEARCH_OPENAI_NOISE_MODEL is required for OpenAI cleanup"),
+      expected: {
+        errorCode: WebsearchErrorCode.CleanupConfigError,
+        stage: "cleanup",
+        retryable: false,
+        safeMessage: "Cleanup is not configured for this server."
+      }
+    },
+    {
+      error: new CleanupInvariantError("retained and filtered overlap for candidate ID: result-1"),
+      expected: {
+        errorCode: WebsearchErrorCode.CleanupOutputInvalid,
+        stage: "cleanup",
+        retryable: false,
+        safeMessage: "Cleanup returned invalid output."
+      }
+    }
+  ] as const) {
+    const notifications: unknown[] = [];
+    let handler:
+      | ((
+          input: SearchInput,
+          extra: {
+            _meta?: { progressToken?: string | number };
+            sendNotification: (notification: unknown) => Promise<void>;
+          }
+        ) => Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; structuredContent?: unknown }>)
+      | undefined;
+
+    const server = {
+      registerTool: (_name: string, _definition: unknown, registeredHandler: typeof handler) => {
+        handler = registeredHandler;
+      }
+    } as unknown as McpServer;
+
+    registerSearchTool(server, config(), async (_input, context) => {
+      await context?.onProgress?.({ stage: "SEARCH_RESULTS", counts: { searched: 2 } });
+      throw scenario.error;
+    });
+
+    assert.ok(handler);
+    const result = await handler(
+      { query: "mcp runtime", n: 1 },
+      {
+        _meta: { progressToken: "search-cleanup-hard-failure" },
+        sendNotification: async (notification: unknown) => {
+          notifications.push(notification);
+        }
+      }
+    );
+
+    assert.equal(result.isError, true);
+    assert.deepEqual(result.structuredContent, {
+      schemaVersion: "v1",
+      status: "error",
+      ...scenario.expected
+    });
+    assert.deepEqual(
+      notifications.map((notification) => (notification as { params: { message: string } }).params.message),
+      ["SEARCH_START", "SEARCH_RESULTS", "SEARCH_FAILED"]
+    );
+    assert.deepEqual((notifications[2] as { params: { _meta: unknown } }).params._meta, {
+      stage: "SEARCH_FAILED",
+      failedStage: "cleanup",
+      errorCode: scenario.expected.errorCode,
+      retryable: scenario.expected.retryable,
+      safeMessage: scenario.expected.safeMessage
+    });
+  }
 });
 
 test("search tool emits redaction-safe structured lifecycle logs", async () => {

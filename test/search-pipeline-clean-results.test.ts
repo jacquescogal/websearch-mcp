@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { RuntimeConfig } from "../src/config.js";
+import { CleanupModelError } from "../src/search/cleanup.js";
 import { createSearchPipeline } from "../src/search/pipeline.js";
 import type { SearchCandidate } from "../src/search/types.js";
 
@@ -425,6 +426,117 @@ test("pipeline returns empty with crawl failure metadata when every crawl fails"
   assert.equal(response.meta.counts.crawlFailed, 2);
   assert.equal(response.meta.counts.crawlRetried, 2);
   assert.equal(response.meta.counts.cleanupFiltered, 2);
+});
+
+test("pipeline returns empty cleanup_failed metadata when cleanup model fails for all selected candidates", async () => {
+  const progress: string[] = [];
+  const pipeline = createSearchPipeline(config(), {
+    searchSearxng: async () => candidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => reranked(),
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}`,
+      httpStatus: 200,
+      durationMs: 1,
+      attempts: 1
+    }),
+    cleanupCandidates: async () => {
+      throw new CleanupModelError("OpenAI cleanup failed: transient provider error");
+    }
+  });
+
+  const response = await pipeline(
+    { query: "mcp runtime", n: 2 },
+    {
+      onProgress: (event) => {
+        progress.push(event.stage);
+      }
+    }
+  );
+
+  assert.equal(response.schemaVersion, "v1");
+  assert.equal(response.status, "empty");
+  assert.equal(response.count, 0);
+  assert.deepEqual(response.results, []);
+  assert.deepEqual(progress, [
+    "SEARCH_RESULTS",
+    "RERANK_COMPLETE",
+    "CRAWL_COMPLETE",
+    "CLEANUP_COMPLETE",
+    "SEARCH_COMPLETE"
+  ]);
+  assert.equal(response.meta.counts.cleanupRetained, 0);
+  assert.equal(response.meta.counts.cleanupFiltered, 2);
+  assert.equal(response.meta.counts.cleanupFailed, 2);
+  assert.equal(response.meta.cleanup.filteredSummary.total, 2);
+  assert.equal(response.meta.cleanup.filteredSummary.byReason.cleanup_failed, 2);
+  assert.deepEqual(
+    response.meta.debug,
+    undefined
+  );
+});
+
+test("pipeline continues to fallback candidates after a cleanup model failure", async () => {
+  const cleanupCalls: string[][] = [];
+  const pipeline = createSearchPipeline({ ...config(), crawlMaxPages: 3 }, {
+    searchSearxng: async () => fallbackCandidates(),
+    privacyRotation: { current: () => privacyState() },
+    localRateLimiter: { consume: () => undefined },
+    rerankCandidates: async () => fallbackReranked(),
+    crawlCandidate: async (candidate) => ({
+      candidateId: candidate.candidateId,
+      url: candidate.url,
+      title: candidate.title,
+      status: "success",
+      markdown: `# ${candidate.title}`,
+      httpStatus: 200,
+      durationMs: 1,
+      attempts: 1
+    }),
+    cleanupCandidates: async ({ candidates }) => {
+      cleanupCalls.push(candidates.map((candidate) => candidate.candidateId));
+      if (candidates.some((candidate) => candidate.candidateId === "result-2")) {
+        throw new CleanupModelError("OpenAI cleanup failed: transient provider error");
+      }
+      return {
+        retained: candidates.map((candidate) => ({
+          candidateId: candidate.candidateId,
+          evidenceExcerpt: `Clean fallback evidence for ${candidate.candidateId}.`,
+          citationUrl: candidate.url,
+          qualityScore: 0.82,
+          reason: "Fallback evidence."
+        })),
+        filtered: [],
+        metadata: {
+          status: "cleaned",
+          model: "gpt-5.4-mini-test",
+          retainedCount: candidates.length,
+          filteredSummary: {
+            total: 0,
+            byReason: {}
+          }
+        }
+      };
+    }
+  });
+
+  const response = await pipeline({ query: "mcp runtime", n: 2 });
+
+  assert.equal(response.status, "partial");
+  assert.equal(response.count, 1);
+  assert.deepEqual(cleanupCalls, [["result-2", "result-1"], ["result-3"]]);
+  assert.deepEqual(response.results.map((result) => result.url), ["https://example.com/official"]);
+  assert.equal(response.meta.counts.crawlAttempted, 3);
+  assert.equal(response.meta.counts.fallbackCrawled, 1);
+  assert.equal(response.meta.counts.cleanupRetained, 1);
+  assert.equal(response.meta.counts.cleanupFiltered, 2);
+  assert.equal(response.meta.counts.cleanupFailed, 2);
+  assert.equal(response.meta.cleanup.filteredSummary.byReason.cleanup_failed, 2);
 });
 
 function config(): RuntimeConfig {
