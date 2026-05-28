@@ -1,5 +1,20 @@
 # Milestones
 
+## v1.1 Semantic Search and URL Extraction (Shipped: 2026-05-28)
+
+**Phases completed:** 2 phases, 7 plans, 6 tasks
+**Audit outcome:** Completed by explicit user approval without a separate `v1.1-MILESTONE-AUDIT.md`; open-artifact audit was clear and requirements were checked complete.
+
+**Key accomplishments:**
+
+- OpenAI structured semantic query generation with selected-query metadata, safe prompt constraints, and typed MCP-safe failures
+- Classic search can keep a caller-supplied query fixed while using optional intent for ranking, cleanup, snippets, and evidence metadata
+- `semantic_search` MCP tool with `QUERY_GENERATED` progress, safe lifecycle logging, typed query-generation errors, and generated-query metadata
+- Contract, resource, prompt, README, and smoke coverage explaining when clients should choose classic `search`, `semantic_search`, or `crawl_url`
+- `crawl_url` MCP tool with public HTTP(S) URL validation, isolated crawl4ai crawl execution, URL-specific cleanup, progress tokens, typed errors, and redaction-safe logs
+
+---
+
 ## v1.0 MVP (Shipped: 2026-05-28)
 
 **Phases completed:** 4 phases, 13 plans, 40 tasks

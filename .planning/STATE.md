@@ -4,8 +4,8 @@ milestone: v1.1
 milestone_name: milestone
 current_phase: 06
 status: completed
-last_updated: "2026-05-28T11:10:07.701Z"
-last_activity: 2026-05-28 -- Phase 06 marked complete
+last_updated: "2026-05-28T11:47:02.630Z"
+last_activity: 2026-05-28 — Milestone v1.1 completed and archived
 progress:
   total_phases: 2
   completed_phases: 2
@@ -18,14 +18,14 @@ progress:
 
 **Initialized:** 2026-05-27
 **Current phase:** 06
-**Status:** Phase 06 complete
+**Status:** v1.1 milestone complete
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-28)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Phase 06 — url-crawl-clean-tool-and-contract-updates
+**Current focus:** Planning next milestone
 
 ## Workflow Preferences
 
@@ -73,10 +73,11 @@ See: `.planning/PROJECT.md` (updated 2026-05-28)
 - 2026-05-28: Created v1.1 roadmap with Phase 5 semantic intent search and Phase 6 URL crawl-clean plus shared contract updates.
 - 2026-05-28: Gathered Phase 5 context for semantic intent search, classic search optional intent, query generation, intent-aware cleanup, and semantic progress metadata.
 - 2026-05-28: Created Phase 5 execution plans for semantic query generation, intent-aware pipeline updates, `semantic_search` MCP wiring, and contract/docs/smoke coverage.
+- 2026-05-28: Completed v1.1 Semantic Search and URL Extraction after explicit user approval to proceed without a separate milestone audit; open-artifact audit was clear.
 
 ## Next Action
 
-Phase 06 is complete. Next step: run milestone audit or complete the v1.1 milestone.
+v1.1 is complete. Next step: start the next milestone with `/gsd-new-milestone`.
 
 ## Deferred Items
 
@@ -122,11 +123,11 @@ Items acknowledged at v1.0 closeout on 2026-05-28:
 
 ## Current Position
 
-Phase: 06 — COMPLETE
-Plan: 3 of 3
-Status: Phase 06 complete
-Last activity: 2026-05-28 -- Phase 06 marked complete
+Phase: Milestone v1.1 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-05-28 — Milestone v1.1 completed and archived
 
 ## Operator Next Steps
 
-- Run /gsd-audit-milestone or /gsd-complete-milestone for v1.1.
+- Start the next milestone with /gsd-new-milestone

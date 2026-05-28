@@ -10,13 +10,15 @@ The server is not a proxy. It provides privacy-conscious local rotation of searc
 
 Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
 
-## Current Milestone: v1.1 Semantic Search and URL Extraction
+## Current State: v1.1 Shipped
 
-**Goal:** Add intent-aware search and direct URL crawling so MCP clients can request web evidence with clearer user intent and retrieve cleaned full-page text when they already know the source URL.
+v1.1 shipped on 2026-05-28. The project now supports three main MCP evidence paths:
 
-**Target features:**
-- Semantic search tool that converts natural-language intent into an optimized SearXNG query while preserving the original intent for reranking, crawling, cleanup, snippets, and evidence extraction.
-- URL crawl-clean tool that accepts a URL, crawls it through crawl4ai, removes dirty page artifacts, and returns mostly full cleaned text rather than a short search-style summary.
+- `search`: direct keyword/query search through SearXNG, with optional `intent` that guides ranking and cleanup without changing the executed query.
+- `semantic_search`: natural-language intent search where the server generates an optimized SearXNG query and preserves the original intent through ranking, crawl selection, cleanup, snippets, and evidence.
+- `crawl_url`: direct URL crawl-clean extraction that skips search and reranking, then returns mostly full cleaned page text with transparent crawl and cleanup metadata.
+
+The next milestone has not been defined yet.
 
 ## Requirements
 
@@ -33,14 +35,14 @@ Return the most relevant, low-noise web evidence to MCP clients with transparent
 - [x] v1.0 exposes MCP resources, prompt templates, a tool-visible contract fallback, typed errors, redaction-safe logs, and smoke verification coverage.
 - [x] v1.0 supports local hourly privacy rotation for session identifiers, cookies, user agents, cache state, request timing, and rate-limit state without presenting as a proxy or evasion system.
 - [x] v1.0 keeps expensive work bounded through candidate caps, crawl limits, timeouts, rate limits, and no original-order fallback when reranking is required.
+- [x] v1.1 adds `semantic_search`, which accepts natural-language intent, generates an optimized SearXNG query, and keeps the original intent attached to ranking, crawling, cleanup, snippets, and evidence.
+- [x] v1.1 adds optional `intent` to classic `search`, allowing callers to keep a fixed query while making ranking and cleanup answer the intended information need.
+- [x] v1.1 adds `crawl_url`, which validates one public HTTP(S) URL, crawls it through crawl4ai, removes dirty page artifacts, and returns mostly full cleaned page text.
+- [x] v1.1 keeps progress tokens, typed errors, redaction-safe logs, tool-choice documentation, prompt resources, and smoke coverage aligned across `search`, `semantic_search`, `crawl_url`, and `contract`.
 
 ### Active
 
-- [ ] Add a semantic search MCP tool that accepts natural-language intent and produces an optimized SearXNG query without losing the original user intent.
-- [ ] Pass semantic search intent through the ranking and cleanup pipeline so snippets and evidence target the requested information need.
-- [ ] Add a direct URL crawl-clean MCP tool for clients that already know the source URL.
-- [ ] Return mostly full cleaned page text for URL crawl-clean requests, removing navigation, boilerplate, scripts, ads, duplicate artifacts, and unsafe/irrelevant page clutter.
-- [ ] Preserve transparent metadata, progress tokens, typed errors, and bounded runtime behavior for both new v1.1 tools.
+- [ ] Define the next milestone requirements with `$gsd-new-milestone`.
 
 ### Out of Scope
 
@@ -53,9 +55,9 @@ Return the most relevant, low-noise web evidence to MCP clients with transparent
 
 ## Context
 
-The initial user request is for a Codex-oriented MCP server that enables web search capabilities. The server should be launchable in a Docker container for local development and usable by other local projects. The search backend is SearXNG. Website scraping is handled by crawl4ai. The request emphasizes performance, privacy rotation, relevant results, noise filtering, progress reporting, and strict `safesearch=2` behavior.
+The initial user request was for a Codex-oriented MCP server that enables web search capabilities. The server should be launchable in a Docker container for local development and usable by other local projects. The search backend is SearXNG. Website scraping is handled by crawl4ai. The request emphasizes performance, privacy rotation, relevant results, noise filtering, progress reporting, and strict `safesearch=2` behavior.
 
-The intended request pipeline is:
+The classic search request pipeline is:
 
 1. MCP client calls a search tool with a query and optional `n`.
 2. Server emits a search-start progress token.
@@ -66,6 +68,11 @@ The intended request pipeline is:
 7. Server emits per-page crawl progress and failure information.
 8. Server runs a noise-reduction layer over crawled content.
 9. Server returns cleaned, ranked results with metadata and emits completion.
+
+v1.1 added two paths:
+
+1. `semantic_search` first turns natural-language intent into an optimized SearXNG query, then passes the original intent through the existing search, rerank, crawl, cleanup, snippet, and evidence layers.
+2. `crawl_url` accepts a known URL, validates it as a safe public HTTP(S) target, crawls it directly through crawl4ai, and applies URL-specific cleanup that preserves mostly full page text.
 
 The user clarified privacy rotation as local rotation for v1. This means rotating local identifiers and session state rather than shipping full egress rotation.
 
@@ -97,6 +104,10 @@ The user clarified privacy rotation as local rotation for v1. This means rotatin
 | Expose progress enum documentation as an MCP resource | Clients need a stable contract for UI progress and SSE mapping | v1.0 exposes progress docs through resources and the `contract` fallback tool |
 | Scope privacy rotation to local identifiers for v1 | Reduces result personalization without building proxy or abuse-oriented infrastructure | v1.0 validates hourly local rotation and rate-limit enforcement without proxy/evasion behavior |
 | Keep prompt templates exposed as resources where useful | MCP clients and developers benefit from inspectable prompts and override points | v1.0 exposes rerank and cleanup prompt contracts |
+| Add semantic search as a separate tool rather than replacing classic search | Clients need to distinguish generated-query behavior from fixed-query behavior | v1.1 exposes `semantic_search` and documents when to use it |
+| Allow optional `intent` on classic search | A caller may already know the exact query but still want intent-aware snippets and evidence | v1.1 classic `search` keeps the executed query fixed and skips query generation |
+| Keep direct URL extraction separate from search | Known-source inspection should skip SearXNG and reranking entirely | v1.1 exposes `crawl_url` with URL-specific validation, progress, cleanup, and metadata |
+| Return mostly full cleaned text for `crawl_url` | URL extraction is for known-source inspection, not search-result summarization | v1.1 URL cleanup removes page artifacts without reducing output to a short snippet |
 
 ## Evolution
 
@@ -109,6 +120,8 @@ v1.0 MVP shipped on 2026-05-28. The repository now has a Docker-launched Node.js
 The v1.0 planning record is archived under `.planning/milestones/`. Known closeout governance gaps were accepted by the user at milestone completion and are tracked in `.planning/STATE.md`.
 
 v1.1 is scoped to two additive MCP capabilities: intent-aware semantic search and direct URL crawl-clean extraction. The milestone should reuse the existing SearXNG, crawl4ai, OpenAI model, progress, logging, and typed-error contracts rather than replacing the v1.0 pipeline.
+
+v1.1 shipped on 2026-05-28. The v1.1 planning record is archived under `.planning/milestones/`. The milestone was completed by explicit user approval without a separate `v1.1-MILESTONE-AUDIT.md`; the open-artifact audit was clean, all requirements were checked complete, and user-directed UAT for Phase 6 passed with remaining tests skipped by request.
 
 **After each phase transition** (via `$gsd-transition`):
 1. Requirements invalidated? Move to Out of Scope with reason.
@@ -124,4 +137,4 @@ v1.1 is scoped to two additive MCP capabilities: intent-aware semantic search an
 4. Update Context with current state.
 
 ---
-*Last updated: 2026-05-28 after v1.1 milestone start*
+*Last updated: 2026-05-28 after v1.1 milestone completion*
