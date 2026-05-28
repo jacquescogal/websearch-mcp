@@ -2,9 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 04
-status: ready_for_verification
-last_updated: "2026-05-28T04:17:12.416Z"
+current_phase: null
+status: completed
+last_updated: "2026-05-28T09:20:00.000Z"
+last_activity: 2026-05-28 - Milestone v1.0 completed and archived
 progress:
   total_phases: 4
   completed_phases: 4
@@ -16,15 +17,15 @@ progress:
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
-**Current phase:** 04
-**Status:** Phase 04 gap closure ready for repeat UAT
+**Current phase:** none
+**Status:** v1.0 milestone complete
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-05-27)
+See: `.planning/PROJECT.md` (updated 2026-05-28)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Repeat Phase 04 UAT after cleanup model failure gap closure
+**Current focus:** Start the next milestone when ready.
 
 ## Workflow Preferences
 
@@ -44,7 +45,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
 | Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
-| Phase 4: MCP Contract, Resources, Observability, and Verification | Ready for Verification | 100% |
+| Phase 4: MCP Contract, Resources, Observability, and Verification | Complete | 100% |
 
 ## Recent Activity
 
@@ -68,10 +69,21 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-28: Repeat Phase 04 UAT passed cold start, contract fallback, typed-error smoke, and integration coverage, but found a blocker where normal search returns `CLEANUP_MODEL_ERROR` after successful search/rerank.
 - 2026-05-28: Diagnosed the cleanup model failure as a hard-failure pipeline behavior and created 04-05 gap-closure plan.
 - 2026-05-28: Completed Phase 04 Plan 05 gap closure so retryable cleanup model failures degrade to `cleanup_failed` metadata with `SEARCH_COMPLETE`, while cleanup config and invariant errors remain typed errors.
+- 2026-05-28: Completed and archived v1.0 MVP after explicit user approval to accept remaining governance gaps as closeout debt.
 
 ## Next Action
 
-Run `/gsd-verify-work 04` to repeat UAT, especially the normal `search` call after rebuilding Docker with `docker compose up --build`.
+Run `/gsd-new-milestone` to define the next milestone.
+
+## Deferred Items
+
+Items acknowledged at v1.0 closeout on 2026-05-28:
+
+| Category | Item | Status |
+|----------|------|--------|
+| uat_gap | Phase 02 `02-HUMAN-UAT.md` | Resolved; 0 pending scenarios |
+| audit_gap | Phase 03 `03-VERIFICATION.md` | Missing governance artifact; accepted at close |
+| audit_gap | Phase 04 `04-VERIFICATION.md` | Missing governance artifact; accepted at close |
 
 ## Decisions
 
@@ -104,3 +116,14 @@ Run `/gsd-verify-work 04` to repeat UAT, especially the normal `search` call aft
 | Phase 04 P03 | 10 min | 4 tasks | 16 files |
 | Phase 04 P04 | 45 min | 4 tasks | 11 files |
 | Phase 04 P05 | 35 min | 3 tasks | 7 files |
+
+## Current Position
+
+Phase: Milestone v1.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-05-28 — Milestone v1.0 completed and archived
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
