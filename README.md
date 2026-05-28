@@ -99,13 +99,13 @@ When the MCP client requests progress for a tool call, the server emits `SEARCH_
 
 Runtime search requests always send SearXNG `format=json` and `safesearch=2`. JSON search output must stay enabled in the repo-owned `searxng/settings.yml` for the Compose stack.
 
-OpenAI reranking and cleanup are part of the active Phase 3 path. Set env `OPENAI_API_KEY`, `WEBSEARCH_OPENAI_RERANK_MODEL`, and `WEBSEARCH_OPENAI_NOISE_MODEL` before using real search; missing OpenAI config or model-call failures fail clearly and do not silently return original SearXNG order or uncleaned page content.
+OpenAI reranking and cleanup are part of the active Phase 3 path. Set env `OPENAI_API_KEY`, `WEBSEARCH_OPENAI_RERANK_MODEL`, and `WEBSEARCH_OPENAI_NOISE_MODEL` before using real search. Missing OpenAI config fails clearly. Retryable cleanup model-call failures do not return uncleaned content or original SearXNG order; affected candidates are reported as `cleanup_failed` in cleanup metadata and the response may complete as `partial` or `empty`.
 
-The response `status` can be `complete`, `partial`, or `empty`. `complete` means the server returned the requested number of retained clean results. `partial` means at least one retained clean result was returned, but fewer than requested after crawl or cleanup filtering. `empty` means no clean result survived the bounded pipeline.
+The response `status` can be `complete`, `partial`, or `empty`. `complete` means the server returned the requested number of retained clean results. `partial` means at least one retained clean result was returned, but fewer than requested after crawl, cleanup filtering, or retryable cleanup model-call failures. `empty` means no clean result survived the bounded pipeline.
 
 Each result contains the original rank context, source URL, cleaned title, cleaned snippet, an evidence excerpt capped by `WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS`, and source attribution for the crawled page. Response metadata includes search counts, reranking decisions, crawl attempts and failures, cleanup retained and filtered summaries, fallback crawl counts, and optional debug metadata.
 
-The search pipeline first crawls up to the requested result count, then uses additional reranked candidates as fallbacks until it reaches `n`, exhausts selected candidates, or hits `WEBSEARCH_CRAWL_MAX_PAGES`. Pages that fail to crawl, violate crawl restrictions, or are filtered by cleanup are reported in metadata instead of being returned as clean evidence. Full cleaned debug content is disabled by default; enable `WEBSEARCH_DEBUG_METADATA=true` only for local troubleshooting.
+The search pipeline first crawls up to the requested result count, then uses additional reranked candidates as fallbacks until it reaches `n`, exhausts selected candidates, or hits `WEBSEARCH_CRAWL_MAX_PAGES`. Pages that fail to crawl, violate crawl restrictions, are filtered by cleanup, or cannot be cleaned because of a retryable cleanup model failure are reported in metadata instead of being returned as clean evidence. Cleanup model-call failures use `cleanup_failed`; cleanup configuration and cleanup schema/invariant failures still return typed tool errors with `SEARCH_FAILED`. Full cleaned debug content is disabled by default; enable `WEBSEARCH_DEBUG_METADATA=true` only for local troubleshooting.
 
 Configured local search rate limits are enforced before outbound SearXNG calls. `WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE` controls refill capacity and `WEBSEARCH_SEARCH_RATE_LIMIT_BURST` controls the in-process burst cap.
 
@@ -140,7 +140,7 @@ Progress uses a fixed `total: 6` sequence:
 5. `CLEANUP_COMPLETE`
 6. `SEARCH_COMPLETE`
 
-Execution failures emit one final `SEARCH_FAILED` progress event and return an MCP tool error result with `isError: true`. The error result includes JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages.
+Execution failures emit one final `SEARCH_FAILED` progress event and return an MCP tool error result with `isError: true`. The error result includes JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages. Retryable cleanup model-call failures that can be represented per candidate are completed responses instead, with `cleanup_failed` metadata and final `SEARCH_COMPLETE`.
 
 Structured lifecycle logs are emitted as JSON objects with request ID, stage, status, duration, query hash, requested/returned counts, crawl failure counts, cleanup filtered counts, and error code when applicable. Logs do not include raw query text, crawled markdown, cleaned excerpts, API keys, or raw upstream provider messages.
 

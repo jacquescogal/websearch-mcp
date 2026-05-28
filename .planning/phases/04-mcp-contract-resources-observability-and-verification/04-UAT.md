@@ -1,5 +1,5 @@
 ---
-status: diagnosed
+status: ready_for_retest
 phase: 04-mcp-contract-resources-observability-and-verification
 source:
   - 04-01-SUMMARY.md
@@ -7,7 +7,7 @@ source:
   - 04-03-SUMMARY.md
   - 04-04-SUMMARY.md
 started: 2026-05-28T03:46:24Z
-updated: 2026-05-28T04:05:54Z
+updated: 2026-05-28T04:24:00Z
 ---
 
 ## Current Test
@@ -69,4 +69,10 @@ blocked: 0
     - "Continue fallback crawling/cleanup where possible until requested count, selected candidates, or crawl max pages are exhausted."
     - "Return `empty` or `partial` with `SEARCH_COMPLETE` when cleanup failures leave no retained results, while preserving hard errors for missing cleanup configuration and cleanup invariant violations."
     - "Add tests and docs for cleanup model failure degradation so real provider flakiness does not block the search contract UAT."
+  remediation:
+    status: implemented
+    plan: ".planning/phases/04-mcp-contract-resources-observability-and-verification/04-05-PLAN.md"
+    behavior: "Retryable cleanup model-call failures are now converted to per-candidate `cleanup_failed` metadata, fallback candidates continue where available, and the search response completes as `partial` or `empty` with `SEARCH_COMPLETE` instead of returning uncleaned content."
+    hard_errors_preserved: "Missing cleanup config and cleanup schema/invariant failures still return typed MCP errors with `SEARCH_FAILED`."
+    retest: "Rebuild the Docker image with `docker compose up --build`, then rerun Test 2 with a normal `search` call such as `{ \"query\": \"Jacques Cogal\", \"n\": 5 }`."
   debug_session: ".planning/phases/04-mcp-contract-resources-observability-and-verification/04-UAT.md"
