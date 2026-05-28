@@ -4,8 +4,8 @@ milestone: v1.1
 milestone_name: Semantic Search and URL Extraction
 current_phase: 05
 status: planning
-last_updated: "2026-05-28T09:35:00.000Z"
-last_activity: 2026-05-28 - Milestone v1.1 roadmap created
+last_updated: "2026-05-28T10:05:00.000Z"
+last_activity: 2026-05-28 — Phase 5 context gathered
 progress:
   total_phases: 2
   completed_phases: 0
@@ -71,10 +71,11 @@ See: `.planning/PROJECT.md` (updated 2026-05-28)
 - 2026-05-28: Started v1.1 Semantic Search and URL Extraction milestone.
 - 2026-05-28: Defined v1.1 requirements for semantic intent search and direct URL crawl-clean extraction.
 - 2026-05-28: Created v1.1 roadmap with Phase 5 semantic intent search and Phase 6 URL crawl-clean plus shared contract updates.
+- 2026-05-28: Gathered Phase 5 context for semantic intent search, classic search optional intent, query generation, intent-aware cleanup, and semantic progress metadata.
 
 ## Next Action
 
-Run `/gsd-discuss-phase 5` to gather implementation context for semantic intent search, or `/gsd-plan-phase 5` to plan directly.
+Run `/gsd-plan-phase 5` to create the execution plan for semantic intent search.
 
 ## Deferred Items
 
@@ -123,9 +124,8 @@ Items acknowledged at v1.0 closeout on 2026-05-28:
 Phase: 5 - Semantic Intent Search
 Plan: —
 Status: Ready for planning
-Last activity: 2026-05-28 — Milestone v1.1 roadmap created
+Last activity: 2026-05-28 — Phase 5 context gathered
 
 ## Operator Next Steps
 
-- Start Phase 5 with /gsd-discuss-phase 5
-- Or skip discussion and plan directly with /gsd-plan-phase 5
+- Plan Phase 5 with /gsd-plan-phase 5
