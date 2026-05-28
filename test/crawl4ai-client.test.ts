@@ -6,10 +6,11 @@ import type { RuntimeConfig } from "../src/config.js";
 import { crawlWithCrawl4ai } from "../src/search/crawl4ai-client.js";
 
 test("crawl4ai client posts the target URL and normalizes markdown metadata", async () => {
-  const received: Array<{ method: string | undefined; body: unknown }> = [];
+  const received: Array<{ method: string | undefined; path: string | undefined; body: unknown }> = [];
   const server = await listen(async (req, res) => {
     received.push({
       method: req.method,
+      path: req.url,
       body: JSON.parse(await readBody(req)) as unknown
     });
     res.setHeader("content-type", "application/json");
@@ -40,6 +41,7 @@ test("crawl4ai client posts the target URL and normalizes markdown metadata", as
 
     assert.equal(received.length, 1);
     assert.equal(received[0]?.method, "POST");
+    assert.equal(received[0]?.path, "/crawl");
     assert.deepEqual(received[0]?.body, { urls: ["https://example.com/page"] });
     assert.equal(result.status, "success");
     assert.equal(result.candidateId, "result-1");
@@ -51,6 +53,28 @@ test("crawl4ai client posts the target URL and normalizes markdown metadata", as
     assert.equal(result.httpStatus, 202);
     assert.equal(result.attempts, 1);
     assert.ok(result.durationMs >= 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("crawl4ai client preserves explicit crawl endpoint URLs", async () => {
+  const received: Array<{ path: string | undefined; body: unknown }> = [];
+  const server = await listen(async (req, res) => {
+    received.push({
+      path: req.url,
+      body: JSON.parse(await readBody(req)) as unknown
+    });
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ markdown: "plain markdown", status_code: 200 }));
+  });
+
+  try {
+    await crawlWithCrawl4ai(config(`${server.url}/crawl`), candidate());
+
+    assert.equal(received.length, 1);
+    assert.equal(received[0]?.path, "/crawl");
+    assert.deepEqual(received[0]?.body, { urls: ["https://example.com/page"] });
   } finally {
     await server.close();
   }

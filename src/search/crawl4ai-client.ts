@@ -38,7 +38,7 @@ export async function crawlWithCrawl4ai(
   let response: Response;
 
   try {
-    response = await fetch(config.crawl4aiUrl, {
+    response = await fetch(resolveCrawl4aiEndpoint(config.crawl4aiUrl), {
       method: "POST",
       headers: {
         "content-type": "application/json"
@@ -105,6 +105,15 @@ export function classifyCrawlFailure(error: unknown): CrawlFailureReason {
     return "network_error";
   }
   return "unknown";
+}
+
+function resolveCrawl4aiEndpoint(baseUrl: string): string {
+  const url = new URL(baseUrl);
+  const normalizedPath = url.pathname.replace(/\/+$/, "");
+  if (normalizedPath === "" || normalizedPath === "/") {
+    url.pathname = "/crawl";
+  }
+  return url.toString();
 }
 
 function normalizeResponseBody(body: Crawl4aiResponse): Crawl4aiResponse {
