@@ -3,28 +3,28 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 04
-status: ready_for_verification
-last_updated: "2026-05-27T17:14:22.933Z"
+status: gaps_diagnosed
+last_updated: "2026-05-28T02:57:21.000Z"
 progress:
   total_phases: 4
-  completed_phases: 4
-  total_plans: 11
+  completed_phases: 3
+  total_plans: 12
   completed_plans: 11
-  percent: 100
+  percent: 92
 ---
 
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
 **Current phase:** 04
-**Status:** Phase 04 ready for verification
+**Status:** Phase 04 UAT gaps diagnosed
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-27)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Phase 04 complete — ready for verification
+**Current focus:** Phase 04 UAT gap closure — contract visibility and deterministic smoke verification
 
 ## Workflow Preferences
 
@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
 | Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
-| Phase 4: MCP Contract, Resources, Observability, and Verification | Complete | 100% |
+| Phase 4: MCP Contract, Resources, Observability, and Verification | Gaps Diagnosed | 75% |
 
 ## Recent Activity
 
@@ -62,10 +62,12 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-27: Completed Phase 04 Plan 02 MCP resources, active prompt contracts, and README safety documentation.
 - 2026-05-27: Completed Phase 04 Plan 03 structured logs, smoke verification, typed-error smoke path, and final v1 contract documentation.
 - 2026-05-27: Completed all Phase 04 execution plans and marked v1 requirements complete.
+- 2026-05-28: Phase 04 UAT found three integration gaps: stale-runtime contract mismatch, resource/prompt visibility in tool-only clients, and non-deterministic typed-error smoke.
+- 2026-05-28: Diagnosed Phase 04 UAT gaps and created 04-04 gap-closure plan.
 
 ## Next Action
 
-Run `/gsd-verify-work 04` for final conversational UAT before milestone completion.
+Run `/gsd-execute-phase 04 --gaps-only` to close diagnosed UAT gaps, then rerun `/gsd-verify-work 04`.
 
 ## Decisions
 

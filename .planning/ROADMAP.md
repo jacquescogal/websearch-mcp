@@ -53,7 +53,7 @@ Plans:
 4. Ranking output includes enough score or rationale metadata to debug ordering.
 5. Local privacy rotation resets or varies session identifiers, cookies, user agent selection, cache state, and timing within configured safety limits.
 
-**Plans:** 3/3 plans complete
+**Plans:** 3/4 plans complete, 1 gap-closure plan ready
 Plans:
 **Wave 1**
 
@@ -125,6 +125,10 @@ Plans:
 
 - [x] 04-02-PLAN.md — Add MCP resources for progress and prompt contracts plus active `rerank`/`cleanup` prompt registrations.
 - [x] 04-03-PLAN.md — Add redaction-safe structured logs, full MCP smoke verification, typed-error smoke mode, and final contract docs.
+
+**Wave 3** *(gap closure from UAT)*
+
+- [ ] 04-04-PLAN.md — Add stale-runtime diagnostics, a tool-visible contract fallback, and deterministic typed-error smoke.
 
 **UI hint:** no
 
