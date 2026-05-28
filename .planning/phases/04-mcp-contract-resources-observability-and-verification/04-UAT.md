@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 04-mcp-contract-resources-observability-and-verification
 source:
   - 04-01-SUMMARY.md
@@ -7,7 +7,7 @@ source:
   - 04-03-SUMMARY.md
   - 04-04-SUMMARY.md
 started: 2026-05-28T03:46:24Z
-updated: 2026-05-28T04:05:00Z
+updated: 2026-05-28T04:05:54Z
 ---
 
 ## Current Test
@@ -54,7 +54,19 @@ blocked: 0
   reason: "User reported: Calling `search` with `{ \"query\": \"Jacques Cogal\", \"n\": 5 }` returned `{\"schemaVersion\":\"v1\",\"status\":\"error\",\"errorCode\":\"CLEANUP_MODEL_ERROR\",\"stage\":\"cleanup\",\"retryable\":true,\"safeMessage\":\"Cleanup failed; retry later.\"}`. User tried twice and both attempts failed with cleanup model error. Logs show `SEARCH_START`, `SEARCH_RESULTS`, `RERANK_COMPLETE`, then `search.failed` at stage `cleanup` with `errorCode\":\"CLEANUP_MODEL_ERROR\"`."
   severity: blocker
   test: 2
-  root_cause: ""
-  artifacts: []
-  missing: []
-  debug_session: ""
+  root_cause: "The search pipeline treats `CleanupModelError` from the OpenAI cleanup batch as a request-level hard failure. In the observed runtime, search and rerank both completed, but cleanup failed twice, so the tool returned `status: \"error\"` instead of a normal `partial` or `empty` search response with metadata. The code already has a `cleanup_failed` reason code and metadata counters, but it only records that reason when cleanup itself returns a filtered decision; it does not convert cleanup model-call failure into metadata-only filtered candidates or continue fallback crawling."
+  artifacts:
+    - path: "src/search/pipeline.ts"
+      issue: "The cleanup batch call inside `assembleCleanResults` is not isolated; a thrown cleanup model error aborts the whole search."
+    - path: "src/search/cleanup.ts"
+      issue: "`CleanupModelError` wraps provider/timeouts correctly, but the pipeline has no best-effort handling for retryable cleanup model failures."
+    - path: "src/search/types.ts"
+      issue: "`cleanup_failed` exists as a cleanup reason code and counts field, but runtime failure handling does not currently populate it for batch cleanup failures."
+    - path: "README.md"
+      issue: "Docs say model-call failures fail clearly, but UAT expects the normal search contract to remain usable when search/rerank/crawl succeeded and cleanup alone is retryable."
+  missing:
+    - "Add pipeline behavior for cleanup model-call failures that records affected candidates as `cleanup_failed` filtered metadata without returning uncleaned content."
+    - "Continue fallback crawling/cleanup where possible until requested count, selected candidates, or crawl max pages are exhausted."
+    - "Return `empty` or `partial` with `SEARCH_COMPLETE` when cleanup failures leave no retained results, while preserving hard errors for missing cleanup configuration and cleanup invariant violations."
+    - "Add tests and docs for cleanup model failure degradation so real provider flakiness does not block the search contract UAT."
+  debug_session: ".planning/phases/04-mcp-contract-resources-observability-and-verification/04-UAT.md"

@@ -3,28 +3,29 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 04
-status: ready_for_verification
+status: gaps_diagnosed
 last_updated: "2026-05-28T03:29:07.177Z"
 progress:
   total_phases: 4
   completed_phases: 4
   total_plans: 12
+  total_plans: 13
   completed_plans: 12
-  percent: 100
+  percent: 92
 ---
 
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
 **Current phase:** 04
-**Status:** Phase 04 gap closure ready for repeat UAT
+**Status:** Phase 04 repeat UAT gap diagnosed
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-27)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Repeat Phase 04 UAT after gap closure
+**Current focus:** Phase 04 cleanup model failure gap closure
 
 ## Workflow Preferences
 
@@ -44,7 +45,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
 | Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
-| Phase 4: MCP Contract, Resources, Observability, and Verification | Ready for Verification | 100% |
+| Phase 4: MCP Contract, Resources, Observability, and Verification | Gaps Diagnosed | 92% |
 
 ## Recent Activity
 
@@ -65,10 +66,12 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-28: Phase 04 UAT found three integration gaps: stale-runtime contract mismatch, resource/prompt visibility in tool-only clients, and non-deterministic typed-error smoke.
 - 2026-05-28: Diagnosed Phase 04 UAT gaps and created 04-04 gap-closure plan.
 - 2026-05-28: Completed Phase 04 Plan 04 gap closure with a `contract` tool fallback, health contract metadata, stale-runtime smoke diagnostics, and deterministic managed typed-error smoke.
+- 2026-05-28: Repeat Phase 04 UAT passed cold start, contract fallback, typed-error smoke, and integration coverage, but found a blocker where normal search returns `CLEANUP_MODEL_ERROR` after successful search/rerank.
+- 2026-05-28: Diagnosed the cleanup model failure as a hard-failure pipeline behavior and created 04-05 gap-closure plan.
 
 ## Next Action
 
-Run `/gsd-verify-work 04` to repeat UAT against the rebuilt runtime and confirm the gaps are closed.
+Run `/gsd-execute-phase 04 --gaps-only` to close the cleanup model failure gap, then rerun `/gsd-verify-work 04`.
 
 ## Decisions
 
