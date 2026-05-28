@@ -3,28 +3,28 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 04
-status: gaps_diagnosed
-last_updated: "2026-05-28T02:57:21.000Z"
+status: ready_for_verification
+last_updated: "2026-05-28T03:29:07.177Z"
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 12
-  completed_plans: 11
-  percent: 92
+  completed_plans: 12
+  percent: 100
 ---
 
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
 **Current phase:** 04
-**Status:** Phase 04 UAT gaps diagnosed
+**Status:** Phase 04 gap closure ready for repeat UAT
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-27)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Phase 04 UAT gap closure — contract visibility and deterministic smoke verification
+**Current focus:** Repeat Phase 04 UAT after gap closure
 
 ## Workflow Preferences
 
@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
 | Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
-| Phase 4: MCP Contract, Resources, Observability, and Verification | Gaps Diagnosed | 75% |
+| Phase 4: MCP Contract, Resources, Observability, and Verification | Ready for Verification | 100% |
 
 ## Recent Activity
 
@@ -64,10 +64,11 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-27: Completed all Phase 04 execution plans and marked v1 requirements complete.
 - 2026-05-28: Phase 04 UAT found three integration gaps: stale-runtime contract mismatch, resource/prompt visibility in tool-only clients, and non-deterministic typed-error smoke.
 - 2026-05-28: Diagnosed Phase 04 UAT gaps and created 04-04 gap-closure plan.
+- 2026-05-28: Completed Phase 04 Plan 04 gap closure with a `contract` tool fallback, health contract metadata, stale-runtime smoke diagnostics, and deterministic managed typed-error smoke.
 
 ## Next Action
 
-Run `/gsd-execute-phase 04 --gaps-only` to close diagnosed UAT gaps, then rerun `/gsd-verify-work 04`.
+Run `/gsd-verify-work 04` to repeat UAT against the rebuilt runtime and confirm the gaps are closed.
 
 ## Decisions
 
@@ -81,6 +82,8 @@ Run `/gsd-execute-phase 04 --gaps-only` to close diagnosed UAT gaps, then rerun 
 - [Phase 02-safe-search-reranking-and-local-privacy-rotation]: Enforced local rate-limit budget before outbound SearXNG fetch and reranking. — Preserves PRIV-04 and keeps expensive/outbound work bounded.
 - [Phase 03-crawl-noise-reduction-and-result-assembly]: Fallback crawling only uses selected reranked candidates and stops at requested count, exhausted selected candidates, or WEBSEARCH_CRAWL_MAX_PAGES. — Preserves relevance and cost bounds while trying to satisfy requested n.
 - [Phase 03-crawl-noise-reduction-and-result-assembly]: Completed all-filtered or all-crawl-failed runs return status empty with full metadata, while cleanup configuration/model failures still fail clearly. — Separates valid no-result outcomes from infrastructure failures.
+- [Phase 04-mcp-contract-resources-observability-and-verification]: Added a `contract` tool fallback because some MCP clients expose tools but hide resources and prompts. — Keeps the full v1 contract visible through `tools/call`.
+- [Phase 04-mcp-contract-resources-observability-and-verification]: Search failures return `isError: true` with JSON text and structuredContent typed fields. — Preserves typed error data over MCP SDK `tools/call`, where thrown tool errors are otherwise converted to text-only results.
 
 ## Performance Metrics
 
@@ -95,3 +98,4 @@ Run `/gsd-execute-phase 04 --gaps-only` to close diagnosed UAT gaps, then rerun 
 | Phase 04 P01 | 9 min | 3 tasks | 8 files |
 | Phase 04 P02 | 5 min | 3 tasks | 6 files |
 | Phase 04 P03 | 10 min | 4 tasks | 16 files |
+| Phase 04 P04 | 45 min | 4 tasks | 11 files |

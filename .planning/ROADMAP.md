@@ -115,7 +115,7 @@ Plans:
 4. Typed errors distinguish search, ranking, crawling, cleanup, configuration, and safety failures.
 5. Structured logs and automated verification cover the happy path plus representative failure paths.
 
-**Plans:** 3/3 plans complete
+**Plans:** 4/4 plans complete
 Plans:
 **Wave 1**
 
@@ -128,7 +128,7 @@ Plans:
 
 **Wave 3** *(gap closure from UAT)*
 
-- [ ] 04-04-PLAN.md — Add stale-runtime diagnostics, a tool-visible contract fallback, and deterministic typed-error smoke.
+- [x] 04-04-PLAN.md — Add stale-runtime diagnostics, a tool-visible contract fallback, and deterministic typed-error smoke.
 
 **UI hint:** no
 
@@ -153,4 +153,4 @@ Phase 1 establishes the runnable local contract before external systems are wire
 
 ---
 *Roadmap created: 2026-05-27*
-*Last updated: 2026-05-27 after Phase 4 execution*
+*Last updated: 2026-05-28 after Phase 4 gap closure*
