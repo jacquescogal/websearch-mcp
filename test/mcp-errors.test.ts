@@ -6,6 +6,11 @@ import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { toMcpSearchError, WebsearchErrorCode, type WebsearchErrorData } from "../src/mcp/errors.js";
 import { CleanupConfigurationError, CleanupModelError } from "../src/search/cleanup.js";
 import { RerankConfigurationError, RerankModelError } from "../src/search/reranker.js";
+import {
+  SemanticQueryConfigurationError,
+  SemanticQueryInvariantError,
+  SemanticQueryModelError
+} from "../src/search/semantic-query.js";
 
 test("maps known search failures to stable safe MCP error data", () => {
   const cases = [
@@ -32,6 +37,24 @@ test("maps known search failures to stable safe MCP error data", () => {
       expectedCode: WebsearchErrorCode.CleanupModelError,
       expectedStage: "cleanup",
       retryable: true
+    },
+    {
+      error: new SemanticQueryConfigurationError("OPENAI_API_KEY is required for semantic query generation"),
+      expectedCode: WebsearchErrorCode.QueryGenerationConfigError,
+      expectedStage: "query_generation",
+      retryable: false
+    },
+    {
+      error: new SemanticQueryModelError("OpenAI semantic query generation failed: provider raw message with sk-test-secret"),
+      expectedCode: WebsearchErrorCode.QueryGenerationModelError,
+      expectedStage: "query_generation",
+      retryable: true
+    },
+    {
+      error: new SemanticQueryInvariantError("semantic query model returned invalid structured output"),
+      expectedCode: WebsearchErrorCode.QueryGenerationOutputInvalid,
+      expectedStage: "query_generation",
+      retryable: false
     },
     {
       error: new Error("local search rate limit exceeded"),

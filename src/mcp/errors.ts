@@ -10,6 +10,11 @@ import {
   RerankInvariantError,
   RerankModelError
 } from "../search/reranker.js";
+import {
+  SemanticQueryConfigurationError,
+  SemanticQueryInvariantError,
+  SemanticQueryModelError
+} from "../search/semantic-query.js";
 
 export const WebsearchErrorCode = {
   RerankConfigError: "RERANK_CONFIG_ERROR",
@@ -18,6 +23,9 @@ export const WebsearchErrorCode = {
   CleanupConfigError: "CLEANUP_CONFIG_ERROR",
   CleanupModelError: "CLEANUP_MODEL_ERROR",
   CleanupOutputInvalid: "CLEANUP_OUTPUT_INVALID",
+  QueryGenerationConfigError: "QUERY_GENERATION_CONFIG_ERROR",
+  QueryGenerationModelError: "QUERY_GENERATION_MODEL_ERROR",
+  QueryGenerationOutputInvalid: "QUERY_GENERATION_OUTPUT_INVALID",
   SearchBackendError: "SEARCH_BACKEND_ERROR",
   CrawlBackendError: "CRAWL_BACKEND_ERROR",
   PrivacyRotationError: "PRIVACY_ROTATION_ERROR",
@@ -27,7 +35,15 @@ export const WebsearchErrorCode = {
 
 export type WebsearchErrorCode = (typeof WebsearchErrorCode)[keyof typeof WebsearchErrorCode];
 
-export type WebsearchErrorStage = "search" | "rerank" | "crawl" | "cleanup" | "privacy" | "rate_limit" | "unknown";
+export type WebsearchErrorStage =
+  | "search"
+  | "query_generation"
+  | "rerank"
+  | "crawl"
+  | "cleanup"
+  | "privacy"
+  | "rate_limit"
+  | "unknown";
 
 export type WebsearchErrorData = {
   errorCode: WebsearchErrorCode;
@@ -101,6 +117,30 @@ function classifySearchError(error: unknown, fallbackStage: WebsearchErrorStage)
       stage: "cleanup",
       retryable: false,
       safeMessage: "Cleanup returned invalid output."
+    };
+  }
+  if (error instanceof SemanticQueryConfigurationError) {
+    return {
+      errorCode: WebsearchErrorCode.QueryGenerationConfigError,
+      stage: "query_generation",
+      retryable: false,
+      safeMessage: "Semantic query generation is not configured for this server."
+    };
+  }
+  if (error instanceof SemanticQueryModelError) {
+    return {
+      errorCode: WebsearchErrorCode.QueryGenerationModelError,
+      stage: "query_generation",
+      retryable: true,
+      safeMessage: "Semantic query generation failed; retry later."
+    };
+  }
+  if (error instanceof SemanticQueryInvariantError) {
+    return {
+      errorCode: WebsearchErrorCode.QueryGenerationOutputInvalid,
+      stage: "query_generation",
+      retryable: false,
+      safeMessage: "Semantic query generation returned invalid output."
     };
   }
 
