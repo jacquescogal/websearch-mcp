@@ -2,11 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Semantic Search and URL Extraction
+current_phase: 05
 status: planning
-last_updated: "2026-05-28T09:09:11.397Z"
-last_activity: 2026-05-28
+last_updated: "2026-05-28T09:35:00.000Z"
+last_activity: 2026-05-28 - Milestone v1.1 roadmap created
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -16,15 +17,15 @@ progress:
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
-**Current phase:** none
-**Status:** v1.0 milestone complete
+**Current phase:** 05
+**Status:** v1.1 milestone planned
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-28)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Start the next milestone when ready.
+**Current focus:** Plan Phase 5 semantic intent search.
 
 ## Workflow Preferences
 
@@ -41,10 +42,8 @@ See: `.planning/PROJECT.md` (updated 2026-05-28)
 
 | Phase | Status | Progress |
 |-------|--------|----------|
-| Phase 1: MCP Runtime Foundation | Complete | 100% |
-| Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
-| Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
-| Phase 4: MCP Contract, Resources, Observability, and Verification | Complete | 100% |
+| Phase 5: Semantic Intent Search | Ready for Planning | 0% |
+| Phase 6: URL Crawl-Clean Tool and Contract Updates | Pending | 0% |
 
 ## Recent Activity
 
@@ -69,10 +68,13 @@ See: `.planning/PROJECT.md` (updated 2026-05-28)
 - 2026-05-28: Diagnosed the cleanup model failure as a hard-failure pipeline behavior and created 04-05 gap-closure plan.
 - 2026-05-28: Completed Phase 04 Plan 05 gap closure so retryable cleanup model failures degrade to `cleanup_failed` metadata with `SEARCH_COMPLETE`, while cleanup config and invariant errors remain typed errors.
 - 2026-05-28: Completed and archived v1.0 MVP after explicit user approval to accept remaining governance gaps as closeout debt.
+- 2026-05-28: Started v1.1 Semantic Search and URL Extraction milestone.
+- 2026-05-28: Defined v1.1 requirements for semantic intent search and direct URL crawl-clean extraction.
+- 2026-05-28: Created v1.1 roadmap with Phase 5 semantic intent search and Phase 6 URL crawl-clean plus shared contract updates.
 
 ## Next Action
 
-Run `/gsd-new-milestone` to define the next milestone.
+Run `/gsd-discuss-phase 5` to gather implementation context for semantic intent search, or `/gsd-plan-phase 5` to plan directly.
 
 ## Deferred Items
 
@@ -118,11 +120,12 @@ Items acknowledged at v1.0 closeout on 2026-05-28:
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 5 - Semantic Intent Search
 Plan: —
-Status: Defining requirements
-Last activity: 2026-05-28 — Milestone v1.1 started
+Status: Ready for planning
+Last activity: 2026-05-28 — Milestone v1.1 roadmap created
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Start Phase 5 with /gsd-discuss-phase 5
+- Or skip discussion and plan directly with /gsd-plan-phase 5
