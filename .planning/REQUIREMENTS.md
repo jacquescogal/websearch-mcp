@@ -8,10 +8,10 @@
 ### Semantic Search
 
 - [ ] **SEM-01**: MCP client can call a semantic search tool with a natural-language intent and optional result count.
-- [ ] **SEM-02**: Semantic search uses an OpenAI model to transform the natural-language intent into an optimized SearXNG query.
-- [ ] **SEM-03**: Semantic query generation preserves safe-search requirements, result-count limits, privacy rotation, and rate-limit behavior from the existing search pipeline.
-- [ ] **SEM-04**: Semantic search response metadata includes the original intent, generated query, model used, and enough rationale to debug query construction.
-- [ ] **SEM-05**: If semantic query generation fails with a retryable model error, the tool returns a typed retryable error rather than silently falling back to an unoptimized query.
+- [x] **SEM-02**: Semantic search uses an OpenAI model to transform the natural-language intent into an optimized SearXNG query.
+- [x] **SEM-03**: Semantic query generation preserves safe-search requirements, result-count limits, privacy rotation, and rate-limit behavior from the existing search pipeline.
+- [x] **SEM-04**: Semantic search response metadata includes the original intent, generated query, model used, and enough rationale to debug query construction.
+- [x] **SEM-05**: If semantic query generation fails with a retryable model error, the tool returns a typed retryable error rather than silently falling back to an unoptimized query.
 
 ### Intent-Aware Evidence
 
@@ -67,10 +67,10 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | SEM-01 | Phase 5 | Pending |
-| SEM-02 | Phase 5 | Pending |
-| SEM-03 | Phase 5 | Pending |
-| SEM-04 | Phase 5 | Pending |
-| SEM-05 | Phase 5 | Pending |
+| SEM-02 | Phase 5 | Complete |
+| SEM-03 | Phase 5 | Complete |
+| SEM-04 | Phase 5 | Complete |
+| SEM-05 | Phase 5 | Complete |
 | INTENT-01 | Phase 5 | Pending |
 | INTENT-02 | Phase 5 | Pending |
 | INTENT-03 | Phase 5 | Pending |
