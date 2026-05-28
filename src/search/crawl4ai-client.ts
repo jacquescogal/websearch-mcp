@@ -69,6 +69,11 @@ export async function crawlWithCrawl4ai(
   }
 
   const markdown = normalizeMarkdown(body.markdown);
+  const cleanedHtml = firstString(body.cleaned_html, body.cleanedHtml, body.fit_html, markdown.fitHtml);
+  if (!markdown.raw && !cleanedHtml) {
+    throw new Error("Invalid crawl4ai response: no usable crawl content");
+  }
+
   const httpStatus = firstNumber(body.status_code, body.http_status, body.metadata?.status_code, body.metadata?.status);
 
   return {
@@ -79,7 +84,7 @@ export async function crawlWithCrawl4ai(
     markdown: markdown.raw,
     markdownWithCitations: markdown.withCitations, // debug-only source text
     referencesMarkdown: markdown.references,
-    cleanedHtml: firstString(body.cleaned_html, body.cleanedHtml, body.fit_html, markdown.fitHtml), // debug-only source text
+    cleanedHtml, // debug-only source text
     httpStatus,
     durationMs: Date.now() - startedAt,
     attempts: 1

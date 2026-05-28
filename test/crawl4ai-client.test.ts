@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { test } from "node:test";
 
 import type { RuntimeConfig } from "../src/config.js";
-import { crawlWithCrawl4ai } from "../src/search/crawl4ai-client.js";
+import { classifyCrawlFailure, crawlWithCrawl4ai } from "../src/search/crawl4ai-client.js";
 
 test("crawl4ai client posts the target URL and normalizes markdown metadata", async () => {
   const received: Array<{ method: string | undefined; path: string | undefined; body: unknown }> = [];
@@ -130,6 +130,24 @@ test("crawl4ai client rejects non-OK responses, malformed JSON, and timeouts cle
   } finally {
     await timeout.close();
   }
+});
+
+test("crawl4ai client rejects successful responses without crawl content", async () => {
+  const server = await listen((_req, res) => {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ success: true, status_code: 200 }));
+  });
+
+  try {
+    await assert.rejects(crawlWithCrawl4ai(config(server.url), candidate()), /no usable crawl content/);
+  } finally {
+    await server.close();
+  }
+});
+
+test("crawl4ai failure classifier treats invalid response messages as invalid_response", () => {
+  assert.equal(classifyCrawlFailure(new Error("Invalid crawl4ai JSON response")), "invalid_response");
+  assert.equal(classifyCrawlFailure(new Error("Invalid crawl4ai response: no usable crawl content")), "invalid_response");
 });
 
 function config(crawl4aiUrl: string): RuntimeConfig {
