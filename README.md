@@ -88,7 +88,14 @@ Classic search progress uses a fixed `total: 6` sequence:
 5. `CLEANUP_COMPLETE`
 6. `SEARCH_COMPLETE`
 
-<example image: classic search tool call showing a clean ranked result list with snippets, evidence excerpts, source URLs, ranking metadata, crawl metadata, and SEARCH_COMPLETE progress>
+![alt text](resources/classic_search_example.png)
+
+```
+{
+  "query": "Matcha in Singapore",
+  "n": 5
+}
+```
 
 ![classic_search_flow](resources/classic_search_flow.png)
 
@@ -144,7 +151,14 @@ Example response shape:
 
 Rejected generated-query candidates are debug-only. Normal responses expose the selected generated query, model, and rationale.
 
-<example image: semantic_search flow showing natural-language intent, generated query metadata, QUERY_GENERATED progress, and intent-matched evidence>
+![alt text](resources/semantic_search_example.png)
+
+```
+{
+  "intent": "Reliable beginner-friendly guides to hiking day trips from Singapore, including nearby Malaysia or regional options that are realistic as day trips",
+  "n": 5
+}
+```
 
 ![semantic_search_flow](resources/semantic_search_flow.png)
 
@@ -169,7 +183,13 @@ Use `crawl_url` when the caller already knows the source URL and wants cleaned p
 
 Metadata includes source URL, title when available, crawl status, HTTP status when available, duration, attempts, cleanup status, cleanup model, removed-artifact summary, warnings, and counts.
 
-<example image: crawl_url tool call showing validated URL input, cleanedText preview, crawl metadata, cleanup metadata, and CRAWL_URL_COMPLETE progress>
+![alt text](resources/crawl_example.png)
+
+```
+{
+  "url": "https://jacquescogal.github.io/"
+}
+```
 
 ![crawl_url_flow](resources/crawl_url_flow.png)
 
