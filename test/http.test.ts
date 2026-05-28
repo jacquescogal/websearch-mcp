@@ -35,11 +35,18 @@ test("GET /healthz returns service health", async () => {
   const server = await listen();
   try {
     const response = await fetch(`${server.url}/healthz`);
-    const body = (await response.json()) as { service?: unknown; status?: unknown };
+    const body = (await response.json()) as {
+      service?: unknown;
+      status?: unknown;
+      contractVersion?: unknown;
+      tools?: unknown;
+    };
 
     assert.equal(response.status, 200);
     assert.equal(body.service, "websearch-mcp");
     assert.equal(body.status, "healthy");
+    assert.equal(body.contractVersion, "v1");
+    assert.deepEqual(body.tools, ["search", "contract"]);
   } finally {
     await server.close();
   }
