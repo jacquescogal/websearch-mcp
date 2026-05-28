@@ -40,10 +40,10 @@ The roadmap continues phase numbering from v1.0.
 5. Semantic search returns cited clean evidence targeted to the original intent, including metadata for generated query, ranking, crawl, cleanup, and partial/empty outcomes.
 6. Retryable semantic query generation failures produce typed retryable errors instead of silent fallback behavior.
 
-**Plans:** 1/4 plans executed
+**Plans:** 2/4 plans executed
 
 - [x] 05-01 — Semantic query generation core
-- [ ] 05-02 — Shared intent-aware search pipeline and classic `search.intent`
+- [x] 05-02 — Shared intent-aware search pipeline and classic `search.intent`
 - [ ] 05-03 — MCP `semantic_search` tool, semantic progress, logging, and errors
 - [ ] 05-04 — Contract, resources, prompts, README, and smoke coverage
 

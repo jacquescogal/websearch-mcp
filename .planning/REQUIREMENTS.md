@@ -7,7 +7,7 @@
 
 ### Semantic Search
 
-- [ ] **SEM-01**: MCP client can call a semantic search tool with a natural-language intent and optional result count.
+- [x] **SEM-01**: MCP client can call a semantic search tool with a natural-language intent and optional result count.
 - [x] **SEM-02**: Semantic search uses an OpenAI model to transform the natural-language intent into an optimized SearXNG query.
 - [x] **SEM-03**: Semantic query generation preserves safe-search requirements, result-count limits, privacy rotation, and rate-limit behavior from the existing search pipeline.
 - [x] **SEM-04**: Semantic search response metadata includes the original intent, generated query, model used, and enough rationale to debug query construction.
@@ -15,10 +15,10 @@
 
 ### Intent-Aware Evidence
 
-- [ ] **INTENT-01**: Semantic search passes the original natural-language intent through reranking, crawling, cleanup, snippet creation, and evidence extraction.
-- [ ] **INTENT-02**: Cleanup for semantic search summarizes or extracts information that answers the user's original intent rather than producing generic page summaries.
-- [ ] **INTENT-03**: Semantic search results preserve citations, source URLs, rank metadata, crawl metadata, cleanup filter metadata, and partial/empty status semantics.
-- [ ] **INTENT-04**: Semantic search filters or annotates results that are relevant to the generated query but do not satisfy the original intent.
+- [x] **INTENT-01**: Semantic search passes the original natural-language intent through reranking, crawling, cleanup, snippet creation, and evidence extraction.
+- [x] **INTENT-02**: Cleanup for semantic search summarizes or extracts information that answers the user's original intent rather than producing generic page summaries.
+- [x] **INTENT-03**: Semantic search results preserve citations, source URLs, rank metadata, crawl metadata, cleanup filter metadata, and partial/empty status semantics.
+- [x] **INTENT-04**: Semantic search filters or annotates results that are relevant to the generated query but do not satisfy the original intent.
 
 ### URL Crawl-Clean
 
@@ -66,15 +66,15 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SEM-01 | Phase 5 | Pending |
+| SEM-01 | Phase 5 | Complete |
 | SEM-02 | Phase 5 | Complete |
 | SEM-03 | Phase 5 | Complete |
 | SEM-04 | Phase 5 | Complete |
 | SEM-05 | Phase 5 | Complete |
-| INTENT-01 | Phase 5 | Pending |
-| INTENT-02 | Phase 5 | Pending |
-| INTENT-03 | Phase 5 | Pending |
-| INTENT-04 | Phase 5 | Pending |
+| INTENT-01 | Phase 5 | Complete |
+| INTENT-02 | Phase 5 | Complete |
+| INTENT-03 | Phase 5 | Complete |
+| INTENT-04 | Phase 5 | Complete |
 | URL-01 | Phase 6 | Pending |
 | URL-02 | Phase 6 | Pending |
 | URL-03 | Phase 6 | Pending |
