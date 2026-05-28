@@ -4,6 +4,7 @@ import type {
   CrawlCandidate,
   CrawlCandidateExecutor,
   CrawledCandidate,
+  UrlCrawlStatus,
   UrlCrawlPipeline
 } from "./types.js";
 import { validateCrawlUrl } from "./url-validation.js";
@@ -37,7 +38,7 @@ export function createUrlCrawlPipeline(
       cleanupFiltered: 0,
       cleanupFailed: 0
     };
-    const status = crawled.status === "success" ? "partial" : "empty";
+    const status: UrlCrawlStatus = crawled.status === "success" ? "partial" : "empty";
     const response = {
       schemaVersion: "v1" as const,
       status,

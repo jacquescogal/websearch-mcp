@@ -32,7 +32,11 @@ test("url crawl returns source crawl metadata without search or rerank", async (
 
   const response = await pipeline(
     { url: " https://example.com/profile " },
-    { onProgress: (event) => progress.push(event) }
+    {
+      onProgress: (event) => {
+        progress.push(event);
+      }
+    }
   );
 
   assert.equal(seen.length, 1);
