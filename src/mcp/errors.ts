@@ -15,6 +15,12 @@ import {
   SemanticQueryInvariantError,
   SemanticQueryModelError
 } from "../search/semantic-query.js";
+import {
+  UrlCleanupConfigurationError,
+  UrlCleanupInvariantError,
+  UrlCleanupModelError
+} from "../search/url-cleanup.js";
+import { UrlValidationError } from "../search/url-validation.js";
 
 export const WebsearchErrorCode = {
   RerankConfigError: "RERANK_CONFIG_ERROR",
@@ -28,6 +34,11 @@ export const WebsearchErrorCode = {
   QueryGenerationOutputInvalid: "QUERY_GENERATION_OUTPUT_INVALID",
   SearchBackendError: "SEARCH_BACKEND_ERROR",
   CrawlBackendError: "CRAWL_BACKEND_ERROR",
+  UrlValidationError: "URL_VALIDATION_ERROR",
+  UrlCrawlBackendError: "URL_CRAWL_BACKEND_ERROR",
+  UrlCleanupConfigError: "URL_CLEANUP_CONFIG_ERROR",
+  UrlCleanupModelError: "URL_CLEANUP_MODEL_ERROR",
+  UrlCleanupOutputInvalid: "URL_CLEANUP_OUTPUT_INVALID",
   PrivacyRotationError: "PRIVACY_ROTATION_ERROR",
   RateLimited: "RATE_LIMITED",
   UnknownSearchError: "UNKNOWN_SEARCH_ERROR"
@@ -36,6 +47,7 @@ export const WebsearchErrorCode = {
 export type WebsearchErrorCode = (typeof WebsearchErrorCode)[keyof typeof WebsearchErrorCode];
 
 export type WebsearchErrorStage =
+  | "validation"
   | "search"
   | "query_generation"
   | "rerank"
@@ -68,6 +80,69 @@ export function toMcpSearchError(error: unknown, fallbackStage: WebsearchErrorSt
     safeMessage: mapping.safeMessage
   };
   return new McpError(ErrorCode.InternalError, mapping.safeMessage, data);
+}
+
+export function toMcpUrlCrawlError(error: unknown, fallbackStage: WebsearchErrorStage): McpError {
+  const mapping = classifyUrlCrawlError(error, fallbackStage);
+  const data: WebsearchErrorData = {
+    errorCode: mapping.errorCode,
+    stage: mapping.stage,
+    retryable: mapping.retryable,
+    safeMessage: mapping.safeMessage
+  };
+  return new McpError(ErrorCode.InternalError, mapping.safeMessage, data);
+}
+
+function classifyUrlCrawlError(error: unknown, fallbackStage: WebsearchErrorStage): ErrorMapping {
+  if (error instanceof UrlValidationError) {
+    return {
+      errorCode: WebsearchErrorCode.UrlValidationError,
+      stage: "validation",
+      retryable: false,
+      safeMessage: "URL validation failed."
+    };
+  }
+  if (error instanceof UrlCleanupConfigurationError) {
+    return {
+      errorCode: WebsearchErrorCode.UrlCleanupConfigError,
+      stage: "cleanup",
+      retryable: false,
+      safeMessage: "URL cleanup is not configured for this server."
+    };
+  }
+  if (error instanceof UrlCleanupModelError) {
+    return {
+      errorCode: WebsearchErrorCode.UrlCleanupModelError,
+      stage: "cleanup",
+      retryable: true,
+      safeMessage: "URL cleanup failed; retry later."
+    };
+  }
+  if (error instanceof UrlCleanupInvariantError) {
+    return {
+      errorCode: WebsearchErrorCode.UrlCleanupOutputInvalid,
+      stage: "cleanup",
+      retryable: false,
+      safeMessage: "URL cleanup returned invalid output."
+    };
+  }
+
+  const message = getMessage(error);
+  if (/crawl4ai|crawl|fetch|network|timeout|HTTP \d+/i.test(message) && fallbackStage === "crawl") {
+    return {
+      errorCode: WebsearchErrorCode.UrlCrawlBackendError,
+      stage: "crawl",
+      retryable: true,
+      safeMessage: "URL crawl backend failed; retry later."
+    };
+  }
+
+  return {
+    errorCode: WebsearchErrorCode.UnknownSearchError,
+    stage: fallbackStage,
+    retryable: false,
+    safeMessage: "URL crawl failed before results could be returned."
+  };
 }
 
 function classifySearchError(error: unknown, fallbackStage: WebsearchErrorStage): ErrorMapping {

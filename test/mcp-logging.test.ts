@@ -3,8 +3,10 @@ import { test } from "node:test";
 
 import {
   createSearchLifecycleLogger,
+  createCrawlUrlLifecycleLogger,
   createSearchRequestId,
   queryHash,
+  urlHash,
   type SearchLogEvent
 } from "../src/mcp/logging.js";
 import { WebsearchErrorCode } from "../src/mcp/errors.js";
@@ -156,4 +158,51 @@ test("semantic lifecycle logs use tool-disambiguating events without raw intent 
 
 test("request IDs are generated with a stable prefix", () => {
   assert.match(createSearchRequestId(), /^search_[a-f0-9-]+$/);
+});
+
+test("crawl_url lifecycle logs hash URLs and omit raw URL and cleaned text", () => {
+  const events: SearchLogEvent[] = [];
+  const rawUrl = "https://example.com/private?token=secret";
+  const logger = createCrawlUrlLifecycleLogger({
+    url: rawUrl,
+    requestId: "crawl-url-test",
+    sink: (event) => events.push(event)
+  });
+
+  logger.start();
+  logger.stage({
+    stage: "CRAWL_URL_FETCHED",
+    counts: {
+      crawlAttempted: 1,
+      crawlSucceeded: 1
+    }
+  });
+  logger.complete({
+    status: "complete",
+    counts: {
+      crawlAttempted: 1,
+      crawlSucceeded: 1,
+      crawlFailed: 0,
+      crawlRetried: 0,
+      cleanupSucceeded: 1,
+      cleanupRetained: 1,
+      cleanupFiltered: 0,
+      cleanupFailed: 0
+    }
+  });
+
+  assert.deepEqual(
+    events.map((event) => event.event),
+    ["crawl_url.start", "crawl_url.stage", "crawl_url.complete"]
+  );
+  assert.equal(events[0]?.tool, "crawl_url");
+  assert.equal(events[0]?.urlHash, urlHash(rawUrl));
+  assert.equal(events[0]?.queryHash, undefined);
+  assert.equal(events[1]?.crawlSucceeded, 1);
+  assert.equal(events[2]?.status, "complete");
+
+  const serialized = JSON.stringify(events);
+  assert.equal(serialized.includes(rawUrl), false);
+  assert.equal(serialized.includes("Cleaned private body"), false);
+  assert.equal(serialized.includes("raw markdown secret"), false);
 });

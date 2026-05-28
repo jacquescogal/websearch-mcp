@@ -3,7 +3,12 @@ import { test } from "node:test";
 
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 
-import { toMcpSearchError, WebsearchErrorCode, type WebsearchErrorData } from "../src/mcp/errors.js";
+import {
+  toMcpSearchError,
+  toMcpUrlCrawlError,
+  WebsearchErrorCode,
+  type WebsearchErrorData
+} from "../src/mcp/errors.js";
 import { CleanupConfigurationError, CleanupModelError } from "../src/search/cleanup.js";
 import { RerankConfigurationError, RerankModelError } from "../src/search/reranker.js";
 import {
@@ -11,6 +16,12 @@ import {
   SemanticQueryInvariantError,
   SemanticQueryModelError
 } from "../src/search/semantic-query.js";
+import {
+  UrlCleanupConfigurationError,
+  UrlCleanupInvariantError,
+  UrlCleanupModelError
+} from "../src/search/url-cleanup.js";
+import { UrlValidationError } from "../src/search/url-validation.js";
 
 test("maps known search failures to stable safe MCP error data", () => {
   const cases = [
@@ -85,6 +96,53 @@ test("unknown search failures use a safe fallback message", () => {
   assert.equal(data.stage, "search");
   assert.equal(data.retryable, false);
   assert.equal(data.safeMessage, "Search failed before results could be returned.");
+});
+
+test("maps URL crawl failures to stable safe MCP error data", () => {
+  const cases = [
+    {
+      error: new UrlValidationError("raw invalid URL http://127.0.0.1"),
+      expectedCode: WebsearchErrorCode.UrlValidationError,
+      expectedStage: "validation",
+      retryable: false
+    },
+    {
+      error: new Error("crawl4ai crawl failed with HTTP 503 for https://example.com/private"),
+      expectedCode: WebsearchErrorCode.UrlCrawlBackendError,
+      expectedStage: "crawl",
+      retryable: true
+    },
+    {
+      error: new UrlCleanupConfigurationError("OPENAI_API_KEY is required for OpenAI URL cleanup"),
+      expectedCode: WebsearchErrorCode.UrlCleanupConfigError,
+      expectedStage: "cleanup",
+      retryable: false
+    },
+    {
+      error: new UrlCleanupModelError("OpenAI URL cleanup failed: provider raw message with sk-test-secret"),
+      expectedCode: WebsearchErrorCode.UrlCleanupModelError,
+      expectedStage: "cleanup",
+      retryable: true
+    },
+    {
+      error: new UrlCleanupInvariantError("URL cleanup model returned invalid structured output"),
+      expectedCode: WebsearchErrorCode.UrlCleanupOutputInvalid,
+      expectedStage: "cleanup",
+      retryable: false
+    }
+  ];
+
+  for (const item of cases) {
+    const mapped = toMcpUrlCrawlError(item.error, "crawl");
+    assert.ok(mapped instanceof McpError);
+    assert.equal(mapped.code, ErrorCode.InternalError);
+    assert.deepEqual(mapped.data, {
+      errorCode: item.expectedCode,
+      stage: item.expectedStage,
+      retryable: item.retryable,
+      safeMessage: assertSafeMessage(mapped.data)
+    });
+  }
 });
 
 function assertSafeMessage(data: unknown): string {

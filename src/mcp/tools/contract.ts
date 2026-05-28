@@ -11,7 +11,7 @@ import {
 } from "../resources.js";
 
 export const WEBSEARCH_CONTRACT_VERSION = "v1";
-export const WEBSEARCH_TOOL_NAMES = ["search", "semantic_search", "contract"] as const;
+export const WEBSEARCH_TOOL_NAMES = ["search", "semantic_search", "crawl_url", "contract"] as const;
 
 const contractOutputSchema = z
   .object({
@@ -47,6 +47,11 @@ export function buildContractToolPayload(): ContractToolPayload {
         name: "semantic_search",
         description:
           "Recommended default for agent-style natural-language tasks. Accepts intent and n, generates one optimized SearXNG query, then returns the normal search response with meta.semantic.generatedQuery."
+      },
+      {
+        name: "crawl_url",
+        description:
+          "Known-source URL inspection. Accepts one URL, crawls it directly without search or rerank, and returns mostly-full cleaned page text."
       },
       {
         name: "contract",
