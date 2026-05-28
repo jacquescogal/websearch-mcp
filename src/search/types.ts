@@ -218,6 +218,58 @@ export type SearchPipelineResponse = {
   };
 };
 
+export type UrlCrawlInput = {
+  url: string;
+};
+
+export type UrlCrawlStatus = "complete" | "partial" | "empty";
+
+export type UrlCrawlCounts = {
+  crawlAttempted: number;
+  crawlSucceeded: number;
+  crawlFailed: number;
+  crawlRetried: number;
+  cleanupRetained: number;
+  cleanupFiltered: number;
+  cleanupFailed: number;
+};
+
+export type UrlCrawlMetadata = {
+  sourceUrl: string;
+  crawling: CrawlMetadata;
+  cleanup: {
+    status: "not_run" | "cleaned";
+    model?: string;
+    retainedCount: number;
+    filteredSummary: CleanupFilteredSummary;
+  };
+  counts: UrlCrawlCounts;
+};
+
+export type UrlCrawlResponse = {
+  schemaVersion: "v1";
+  status: UrlCrawlStatus;
+  sourceUrl: string;
+  title?: string;
+  markdown?: string;
+  cleanedText?: string;
+  meta: UrlCrawlMetadata;
+};
+
+export type UrlCrawlProgressStage = "CRAWL_COMPLETE" | "CLEANUP_COMPLETE" | "URL_CRAWL_COMPLETE";
+
+export type UrlCrawlProgressEvent = {
+  stage: UrlCrawlProgressStage;
+  status?: UrlCrawlStatus;
+  counts?: Partial<UrlCrawlCounts>;
+};
+
+export type UrlCrawlContext = {
+  onProgress?: (event: UrlCrawlProgressEvent) => void | Promise<void>;
+};
+
+export type UrlCrawlPipeline = (input: UrlCrawlInput, context?: UrlCrawlContext) => Promise<UrlCrawlResponse>;
+
 export type SearchPipelineProgressStage =
   | "SEARCH_RESULTS"
   | "RERANK_COMPLETE"
