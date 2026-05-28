@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
+import { ZodError } from "zod";
 
 import type { RuntimeConfig } from "../config.js";
 import { cleanupDeveloperInstructions } from "../prompts/cleanup.js";
@@ -78,6 +79,9 @@ export async function cleanupCandidates(input: CleanupCandidatesInput): Promise<
   } catch (error) {
     if (error instanceof CleanupConfigurationError || error instanceof CleanupInvariantError) {
       throw error;
+    }
+    if (error instanceof ZodError) {
+      throw new CleanupInvariantError("cleanup model returned invalid structured output");
     }
     if (signal.aborted) {
       throw new CleanupModelError("OpenAI cleanup timed out");

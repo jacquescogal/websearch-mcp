@@ -110,6 +110,29 @@ test("cleanup wraps OpenAI SDK errors and timeout errors without fallback output
   );
 });
 
+test("cleanup treats invalid structured model output as a cleanup invariant error", async () => {
+  await assert.rejects(
+    cleanupCandidates({
+      query: "mcp runtime",
+      candidates: crawledCandidates(),
+      config: config(),
+      client: fakeClient({
+        retained: [
+          {
+            candidateId: "result-1",
+            evidenceExcerpt: "",
+            citationUrl: "not-a-url",
+            qualityScore: 2,
+            reason: ""
+          }
+        ],
+        filtered: []
+      })
+    }),
+    (error) => error instanceof CleanupInvariantError && /invalid structured output/.test(error.message)
+  );
+});
+
 test("cleanup rejects unknown IDs, retained-filtered overlap, overlong excerpts, and restricted retained output", async () => {
   await assert.rejects(
     cleanupCandidates({
