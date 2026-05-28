@@ -3,29 +3,28 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 current_phase: 04
-status: gaps_diagnosed
-last_updated: "2026-05-28T03:29:07.177Z"
+status: ready_for_verification
+last_updated: "2026-05-28T04:17:12.416Z"
 progress:
   total_phases: 4
   completed_phases: 4
-  total_plans: 12
   total_plans: 13
-  completed_plans: 12
-  percent: 92
+  completed_plans: 13
+  percent: 100
 ---
 
 # Project State: Websearch MCP
 
 **Initialized:** 2026-05-27
 **Current phase:** 04
-**Status:** Phase 04 repeat UAT gap diagnosed
+**Status:** Phase 04 gap closure ready for repeat UAT
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-05-27)
 
 **Core value:** Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
-**Current focus:** Phase 04 cleanup model failure gap closure
+**Current focus:** Repeat Phase 04 UAT after cleanup model failure gap closure
 
 ## Workflow Preferences
 
@@ -45,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 | Phase 1: MCP Runtime Foundation | Complete | 100% |
 | Phase 2: Safe Search, Reranking, and Local Privacy Rotation | Complete | 100% |
 | Phase 3: Crawl, Noise Reduction, and Result Assembly | Complete | 100% |
-| Phase 4: MCP Contract, Resources, Observability, and Verification | Gaps Diagnosed | 92% |
+| Phase 4: MCP Contract, Resources, Observability, and Verification | Ready for Verification | 100% |
 
 ## Recent Activity
 
@@ -68,10 +67,11 @@ See: `.planning/PROJECT.md` (updated 2026-05-27)
 - 2026-05-28: Completed Phase 04 Plan 04 gap closure with a `contract` tool fallback, health contract metadata, stale-runtime smoke diagnostics, and deterministic managed typed-error smoke.
 - 2026-05-28: Repeat Phase 04 UAT passed cold start, contract fallback, typed-error smoke, and integration coverage, but found a blocker where normal search returns `CLEANUP_MODEL_ERROR` after successful search/rerank.
 - 2026-05-28: Diagnosed the cleanup model failure as a hard-failure pipeline behavior and created 04-05 gap-closure plan.
+- 2026-05-28: Completed Phase 04 Plan 05 gap closure so retryable cleanup model failures degrade to `cleanup_failed` metadata with `SEARCH_COMPLETE`, while cleanup config and invariant errors remain typed errors.
 
 ## Next Action
 
-Run `/gsd-execute-phase 04 --gaps-only` to close the cleanup model failure gap, then rerun `/gsd-verify-work 04`.
+Run `/gsd-verify-work 04` to repeat UAT, especially the normal `search` call after rebuilding Docker with `docker compose up --build`.
 
 ## Decisions
 
@@ -87,6 +87,7 @@ Run `/gsd-execute-phase 04 --gaps-only` to close the cleanup model failure gap, 
 - [Phase 03-crawl-noise-reduction-and-result-assembly]: Completed all-filtered or all-crawl-failed runs return status empty with full metadata, while cleanup configuration/model failures still fail clearly. — Separates valid no-result outcomes from infrastructure failures.
 - [Phase 04-mcp-contract-resources-observability-and-verification]: Added a `contract` tool fallback because some MCP clients expose tools but hide resources and prompts. — Keeps the full v1 contract visible through `tools/call`.
 - [Phase 04-mcp-contract-resources-observability-and-verification]: Search failures return `isError: true` with JSON text and structuredContent typed fields. — Preserves typed error data over MCP SDK `tools/call`, where thrown tool errors are otherwise converted to text-only results.
+- [Phase 04-mcp-contract-resources-observability-and-verification]: Retryable cleanup model failures degrade to `cleanup_failed` metadata and complete as `partial` or `empty`, while cleanup config and invariant failures remain typed errors. — Preserves the normal search contract without returning uncleaned content.
 
 ## Performance Metrics
 
@@ -102,3 +103,4 @@ Run `/gsd-execute-phase 04 --gaps-only` to close the cleanup model failure gap, 
 | Phase 04 P02 | 5 min | 3 tasks | 6 files |
 | Phase 04 P03 | 10 min | 4 tasks | 16 files |
 | Phase 04 P04 | 45 min | 4 tasks | 11 files |
+| Phase 04 P05 | 35 min | 3 tasks | 7 files |

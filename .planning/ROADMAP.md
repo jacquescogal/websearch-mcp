@@ -115,7 +115,7 @@ Plans:
 4. Typed errors distinguish search, ranking, crawling, cleanup, configuration, and safety failures.
 5. Structured logs and automated verification cover the happy path plus representative failure paths.
 
-**Plans:** 4/5 plans complete, 1 gap-closure plan ready
+**Plans:** 5/5 plans complete
 Plans:
 **Wave 1**
 
@@ -132,7 +132,7 @@ Plans:
 
 **Wave 4** *(gap closure from repeat UAT)*
 
-- [ ] 04-05-PLAN.md — Degrade retryable cleanup model failures into cleanup_failed metadata instead of failing the whole search contract.
+- [x] 04-05-PLAN.md — Degrade retryable cleanup model failures into cleanup_failed metadata instead of failing the whole search contract.
 
 **UI hint:** no
 
@@ -157,4 +157,4 @@ Phase 1 establishes the runnable local contract before external systems are wire
 
 ---
 *Roadmap created: 2026-05-27*
-*Last updated: 2026-05-28 after repeat Phase 4 UAT diagnosis*
+*Last updated: 2026-05-28 after Phase 4 cleanup failure gap closure*
