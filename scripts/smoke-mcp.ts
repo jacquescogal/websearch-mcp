@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
+import { spawn, type ChildProcessByStdio } from "node:child_process";
+import type { Readable } from "node:stream";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const mcpUrl = new URL(process.env.MCP_URL ?? "http://127.0.0.1:3000/mcp");
 const expectTypedError = process.env.WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR === "true";
+const managedTypedError =
+  expectTypedError && process.env.WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR !== "false";
+const managedServer = managedTypedError ? await startManagedTypedErrorServer() : undefined;
+const mcpUrl = managedServer?.mcpUrl ?? new URL(process.env.MCP_URL ?? "http://127.0.0.1:3000/mcp");
 const client = new Client({
   name: "websearch-mcp-smoke",
   version: "0.1.0"
 });
 
 const progressEvents: unknown[] = [];
+
+type ManagedChildProcess = ChildProcessByStdio<null, Readable, Readable>;
 
 try {
   const transport = new StreamableHTTPClientTransport(mcpUrl);
@@ -22,15 +29,27 @@ try {
     await verifyHappyPathSmoke();
   }
 } finally {
-  await client.close();
+  await client.close().catch(() => undefined);
+  await managedServer?.stop();
 }
 
 async function verifyHappyPathSmoke(): Promise<void> {
   const { tools } = await client.listTools();
+  const toolNames = tools.map((tool) => tool.name);
   assert.ok(
-    tools.some((tool) => tool.name === "search"),
+    toolNames.includes("search"),
     "search tool should be listed"
   );
+  assert.ok(toolNames.includes("contract"), "contract tool should be listed");
+
+  const contract = await client.callTool({ name: "contract", arguments: {} });
+  const contractStructured = contract.structuredContent as
+    | { schemaVersion?: unknown; tools?: unknown[]; resources?: unknown[]; prompts?: unknown[] }
+    | undefined;
+  assert.equal(contractStructured?.schemaVersion, "v1", staleRuntimeMessage("contract.schemaVersion"));
+  assert.ok(contractStructured?.tools?.length, "contract should document tools");
+  assert.ok(contractStructured?.resources?.length, "contract should document resources");
+  assert.ok(contractStructured?.prompts?.length, "contract should document prompts");
 
   const result = await client.callTool(
     {
@@ -49,11 +68,14 @@ async function verifyHappyPathSmoke(): Promise<void> {
   assertProgressIncludes("SEARCH_COMPLETE");
   assert.notEqual(result.isError, true);
 
+  assertCurrentSearchContract(result);
+
   const structured = result.structuredContent as
-    | { schemaVersion?: unknown; query?: unknown; count?: unknown; results?: unknown[] }
+    | { schemaVersion?: unknown; status?: unknown; query?: unknown; count?: unknown; results?: unknown[] }
     | undefined;
 
   assert.equal(structured?.schemaVersion, "v1");
+  assert.equal(typeof structured?.status, "string");
   assert.equal(structured?.query, "mcp runtime");
   assert.equal(structured?.count, 2);
   assert.equal(structured?.results?.length, 2);
@@ -89,7 +111,8 @@ async function verifyHappyPathSmoke(): Promise<void> {
       {
         mode: "happy-path",
         mcpUrl: mcpUrl.toString(),
-        tools: tools.map((tool) => tool.name),
+        tools: toolNames,
+        contract: contractStructured,
         resources: resourceUris,
         prompts: promptNames,
         progress: progressEvents,
@@ -103,7 +126,7 @@ async function verifyHappyPathSmoke(): Promise<void> {
 
 async function verifyTypedErrorSmoke(): Promise<void> {
   try {
-    await client.callTool(
+    const result = await client.callTool(
       {
         name: "search",
         arguments: { query: "mcp typed error", n: 1 }
@@ -115,12 +138,29 @@ async function verifyTypedErrorSmoke(): Promise<void> {
         }
       }
     );
+    if (result.isError === true) {
+      const data = extractErrorData(result);
+      assertTypedErrorData(data);
+      assertProgressIncludes("SEARCH_FAILED");
+
+      console.log(
+        JSON.stringify(
+          {
+            mode: "typed-error",
+            mcpUrl: mcpUrl.toString(),
+            managed: managedTypedError,
+            progress: progressEvents,
+            error: data
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
   } catch (error) {
     const data = extractErrorData(error);
-    assert.equal(typeof data.errorCode, "string");
-    assert.equal(typeof data.stage, "string");
-    assert.equal(typeof data.retryable, "boolean");
-    assert.equal(typeof data.safeMessage, "string");
+    assertTypedErrorData(data);
     assertProgressIncludes("SEARCH_FAILED");
 
     console.log(
@@ -138,7 +178,12 @@ async function verifyTypedErrorSmoke(): Promise<void> {
     return;
   }
 
-  assert.fail("Expected typed MCP error, but search succeeded");
+  assert.fail(
+    "Expected typed MCP error, but search succeeded because the running server did not hit an error path. " +
+      "Use WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR=true for a deterministic temporary server, or restart the " +
+      "target with a broken SearXNG URL. If a normal smoke response is missing schemaVersion or status, " +
+      "you may be testing a stale Docker image; rebuild with docker compose up --build."
+  );
 }
 
 function assertProgressIncludes(stage: string): void {
@@ -148,7 +193,25 @@ function assertProgressIncludes(stage: string): void {
   );
 }
 
+function assertTypedErrorData(data: Record<string, unknown>): void {
+  assert.equal(data.schemaVersion, "v1");
+  assert.equal(typeof data.errorCode, "string");
+  assert.equal(typeof data.stage, "string");
+  assert.equal(typeof data.retryable, "boolean");
+  assert.equal(typeof data.safeMessage, "string");
+}
+
 function extractErrorData(error: unknown): Record<string, unknown> {
+  if (error && typeof error === "object" && "structuredContent" in error && isRecord(error.structuredContent)) {
+    return error.structuredContent;
+  }
+  if (error && typeof error === "object" && "content" in error) {
+    const text = extractFirstTextContent(error as Awaited<ReturnType<Client["callTool"]>>);
+    const parsed = JSON.parse(text) as unknown;
+    if (isRecord(parsed)) {
+      return parsed;
+    }
+  }
   if (error && typeof error === "object" && "data" in error && isRecord(error.data)) {
     return error.data;
   }
@@ -165,8 +228,118 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function assertCurrentSearchContract(result: Awaited<ReturnType<Client["callTool"]>>): void {
+  const structured = result.structuredContent as
+    | { schemaVersion?: unknown; status?: unknown }
+    | undefined;
+  assert.equal(structured?.schemaVersion, "v1", staleRuntimeMessage("structuredContent.schemaVersion"));
+  assert.equal(typeof structured?.status, "string", staleRuntimeMessage("structuredContent.status"));
+
+  const text = extractFirstTextContent(result);
+  const payload = JSON.parse(text) as { schemaVersion?: unknown; status?: unknown };
+  assert.equal(payload.schemaVersion, "v1", staleRuntimeMessage("content[0].text.schemaVersion"));
+  assert.equal(typeof payload.status, "string", staleRuntimeMessage("content[0].text.status"));
+}
+
+function staleRuntimeMessage(field: string): string {
+  return `${field} is missing from the MCP response. This usually means the client is connected to a stale Docker image; rebuild and restart with docker compose up --build.`;
+}
+
 function parseResource(uri: string, read: Awaited<ReturnType<Client["readResource"]>>): void {
   const text = read.contents[0] && "text" in read.contents[0] ? read.contents[0].text : undefined;
   assert.equal(typeof text, "string", `${uri} should be a text resource`);
   assert.doesNotThrow(() => JSON.parse(text ?? ""), `${uri} should parse as JSON`);
+}
+
+function extractFirstTextContent(result: Awaited<ReturnType<Client["callTool"]>>): string {
+  const content = (result as { content?: unknown }).content;
+  assert.ok(Array.isArray(content), staleRuntimeMessage("content"));
+  const first = content[0];
+  const text = isRecord(first) && typeof first.text === "string" ? first.text : undefined;
+  assert.equal(typeof text, "string", staleRuntimeMessage("content[0].text"));
+  return text ?? "";
+}
+
+async function startManagedTypedErrorServer(): Promise<{
+  mcpUrl: URL;
+  stop: () => Promise<void>;
+}> {
+  const port = Number.parseInt(process.env.WEBSEARCH_SMOKE_MANAGED_PORT ?? "31337", 10);
+  assert.ok(Number.isInteger(port) && port > 0, "WEBSEARCH_SMOKE_MANAGED_PORT must be a valid port");
+
+  const output: string[] = [];
+  const server = spawn(process.execPath, ["dist/src/index.js"], {
+    env: {
+      ...process.env,
+      WEBSEARCH_MCP_HOST: "127.0.0.1",
+      WEBSEARCH_MCP_PORT: String(port),
+      WEBSEARCH_SEARXNG_URL: "http://127.0.0.1:9"
+    },
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  captureOutput(server, output);
+  const baseUrl = new URL(`http://127.0.0.1:${port}`);
+
+  try {
+    await waitForHealthz(new URL("/healthz", baseUrl), () => output.join(""));
+  } catch (error) {
+    await stopProcess(server);
+    throw error;
+  }
+
+  return {
+    mcpUrl: new URL("/mcp", baseUrl),
+    stop: () => stopProcess(server)
+  };
+}
+
+function captureOutput(server: ManagedChildProcess, output: string[]): void {
+  const append = (chunk: Buffer) => {
+    output.push(chunk.toString("utf8"));
+    if (output.join("").length > 8000) {
+      output.splice(0, output.length - 1);
+    }
+  };
+  server.stdout.on("data", append);
+  server.stderr.on("data", append);
+}
+
+async function waitForHealthz(url: URL, getOutput: () => string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) {
+        return;
+      }
+    } catch {
+      // Keep polling until the managed server is ready or the deadline expires.
+    }
+    await delay(200);
+  }
+
+  throw new Error(
+    `Managed typed-error smoke server did not become healthy at ${url.toString()}.\n${getOutput()}`
+  );
+}
+
+async function stopProcess(server: ManagedChildProcess): Promise<void> {
+  if (server.exitCode !== null) {
+    return;
+  }
+
+  server.kill("SIGTERM");
+  await Promise.race([
+    new Promise<void>((resolve) => server.once("exit", () => resolve())),
+    delay(2_000).then(() => {
+      if (server.exitCode === null) {
+        server.kill("SIGKILL");
+      }
+    })
+  ]);
+}
+
+async function delay(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
 }

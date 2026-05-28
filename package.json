@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "smoke:mcp": "tsx scripts/smoke-mcp.ts",
-    "smoke:mcp:typed-error": "WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true tsx scripts/smoke-mcp.ts"
+    "smoke:mcp:typed-error": "npm run build && WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR=true tsx scripts/smoke-mcp.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.29.0",

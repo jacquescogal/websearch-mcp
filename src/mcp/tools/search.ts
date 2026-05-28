@@ -91,7 +91,7 @@ export function registerSearchTool(
           structuredContent: response
         };
       } catch (error) {
-        const mcpError = toMcpSearchError(error, "unknown");
+        const mcpError = toMcpSearchError(error, "search");
         const data = mcpError.data as {
           errorCode: WebsearchErrorCode;
           stage: WebsearchErrorStage;
@@ -105,7 +105,22 @@ export function registerSearchTool(
           retryable: data.retryable,
           safeMessage: data.safeMessage
         });
-        throw mcpError;
+        const errorResponse = {
+          schemaVersion: "v1" as const,
+          status: "error" as const,
+          ...data
+        };
+
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(errorResponse)
+            }
+          ],
+          structuredContent: errorResponse,
+          isError: true
+        };
       }
     }
   );

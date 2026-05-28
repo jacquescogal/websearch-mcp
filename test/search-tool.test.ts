@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { McpError } from "@modelcontextprotocol/sdk/types.js";
 
 import { loadConfig } from "../src/config.js";
 import {
@@ -427,7 +426,7 @@ test("search tool emits full ordered progress lifecycle from the pipeline", asyn
   );
 });
 
-test("search tool turns thrown pipeline failures into typed MCP errors and SEARCH_FAILED progress", async () => {
+test("search tool turns thrown pipeline failures into typed MCP tool errors and SEARCH_FAILED progress", async () => {
   const notifications: unknown[] = [];
   let handler:
     | ((
@@ -436,7 +435,7 @@ test("search tool turns thrown pipeline failures into typed MCP errors and SEARC
           _meta?: { progressToken?: string | number };
           sendNotification: (notification: unknown) => Promise<void>;
         }
-      ) => Promise<unknown>)
+      ) => Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; structuredContent?: unknown }>)
     | undefined;
 
   const server = {
@@ -451,27 +450,27 @@ test("search tool turns thrown pipeline failures into typed MCP errors and SEARC
   });
 
   assert.ok(handler);
-  await assert.rejects(
-    handler(
-      { query: "mcp runtime", n: 1 },
-      {
-        _meta: { progressToken: "search-failed" },
-        sendNotification: async (notification: unknown) => {
-          notifications.push(notification);
-        }
+  const result = await handler(
+    { query: "mcp runtime", n: 1 },
+    {
+      _meta: { progressToken: "search-failed" },
+      sendNotification: async (notification: unknown) => {
+        notifications.push(notification);
       }
-    ),
-    (error) => {
-      assert.ok(error instanceof McpError);
-      assert.deepEqual(error.data, {
-        errorCode: WebsearchErrorCode.RateLimited,
-        stage: "rate_limit",
-        retryable: true,
-        safeMessage: "Local search rate limit exceeded; retry later."
-      });
-      return true;
     }
   );
+  const expectedError = {
+    schemaVersion: "v1",
+    status: "error",
+    errorCode: WebsearchErrorCode.RateLimited,
+    stage: "rate_limit",
+    retryable: true,
+    safeMessage: "Local search rate limit exceeded; retry later."
+  };
+  assert.equal(result.isError, true);
+  assert.deepEqual(result.structuredContent, expectedError);
+  assert.ok(result.content[0]);
+  assert.deepEqual(JSON.parse(result.content[0].text), expectedError);
 
   assert.deepEqual(
     notifications.map((notification) => (notification as { params: { message: string } }).params.message),
