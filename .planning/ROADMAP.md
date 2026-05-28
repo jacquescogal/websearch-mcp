@@ -66,7 +66,7 @@ The roadmap continues phase numbering from v1.0.
 6. Both tools emit ordered progress tokens, typed errors, and redaction-safe structured logs.
 7. Automated coverage verifies happy paths and representative validation, model, crawl, and cleanup failure paths.
 
-**Plans:** 0/0 plans created
+**Plans:** 1/3 plans executed
 
 **UI hint:** no
 
