@@ -22,21 +22,21 @@
 
 ### URL Crawl-Clean
 
-- [ ] **URL-01**: MCP client can call a URL crawl-clean tool with a single URL.
-- [ ] **URL-02**: URL crawl-clean validates URL input and rejects unsupported protocols, malformed URLs, unsafe local/internal addresses, and obviously non-web targets.
-- [ ] **URL-03**: URL crawl-clean fetches the provided URL through crawl4ai using bounded timeouts, concurrency limits, and retry behavior consistent with the existing crawl pipeline.
-- [ ] **URL-04**: URL crawl-clean removes dirty artifacts such as navigation, boilerplate, ads, scripts, duplicate fragments, cookie banners, and irrelevant page chrome.
-- [ ] **URL-05**: URL crawl-clean returns mostly full cleaned page text rather than search-style concise summaries.
-- [ ] **URL-06**: URL crawl-clean response metadata includes source URL, title when available, crawl status, HTTP status when available, duration, cleanup status, and filter summary.
-- [ ] **URL-07**: URL crawl-clean supports complete, partial, empty, and typed-error outcomes without returning uncleaned raw page text as a success result.
+- [x] **URL-01**: MCP client can call a URL crawl-clean tool with a single URL.
+- [x] **URL-02**: URL crawl-clean validates URL input and rejects unsupported protocols, malformed URLs, unsafe local/internal addresses, and obviously non-web targets.
+- [x] **URL-03**: URL crawl-clean fetches the provided URL through crawl4ai using bounded timeouts, concurrency limits, and retry behavior consistent with the existing crawl pipeline.
+- [x] **URL-04**: URL crawl-clean removes dirty artifacts such as navigation, boilerplate, ads, scripts, duplicate fragments, cookie banners, and irrelevant page chrome.
+- [x] **URL-05**: URL crawl-clean returns mostly full cleaned page text rather than search-style concise summaries.
+- [x] **URL-06**: URL crawl-clean response metadata includes source URL, title when available, crawl status, HTTP status when available, duration, cleanup status, and filter summary.
+- [x] **URL-07**: URL crawl-clean supports complete, partial, empty, and typed-error outcomes without returning uncleaned raw page text as a success result.
 
 ### MCP Contract and Verification
 
-- [ ] **CONTRACT-01**: MCP resources, prompt resources, and the tool-visible contract fallback document the semantic search and URL crawl-clean tools.
-- [ ] **CONTRACT-02**: Both new tools emit ordered structured progress tokens that fit the existing progress lifecycle model.
-- [ ] **CONTRACT-03**: Both new tools use structured typed errors for configuration, model, search, crawl, cleanup, validation, and safety failures.
-- [ ] **CONTRACT-04**: Structured logs for both new tools remain redaction-safe and include request IDs, stages, durations, counts, and retryable error metadata.
-- [ ] **CONTRACT-05**: Automated tests or smoke scripts verify the semantic search happy path, semantic query model failure, URL crawl-clean happy path, URL validation failure, and URL crawl/cleanup failure behavior.
+- [x] **CONTRACT-01**: MCP resources, prompt resources, and the tool-visible contract fallback document the semantic search and URL crawl-clean tools.
+- [x] **CONTRACT-02**: Both new tools emit ordered structured progress tokens that fit the existing progress lifecycle model.
+- [x] **CONTRACT-03**: Both new tools use structured typed errors for configuration, model, search, crawl, cleanup, validation, and safety failures.
+- [x] **CONTRACT-04**: Structured logs for both new tools remain redaction-safe and include request IDs, stages, durations, counts, and retryable error metadata.
+- [x] **CONTRACT-05**: Automated tests or smoke scripts verify the semantic search happy path, semantic query model failure, URL crawl-clean happy path, URL validation failure, and URL crawl/cleanup failure behavior.
 
 ## Future Requirements
 
@@ -75,18 +75,18 @@
 | INTENT-02 | Phase 5 | Complete |
 | INTENT-03 | Phase 5 | Complete |
 | INTENT-04 | Phase 5 | Complete |
-| URL-01 | Phase 6 | Pending |
-| URL-02 | Phase 6 | Pending |
-| URL-03 | Phase 6 | Pending |
-| URL-04 | Phase 6 | Pending |
-| URL-05 | Phase 6 | Pending |
-| URL-06 | Phase 6 | Pending |
-| URL-07 | Phase 6 | Pending |
-| CONTRACT-01 | Phase 6 | Pending |
-| CONTRACT-02 | Phase 6 | Pending |
-| CONTRACT-03 | Phase 6 | Pending |
-| CONTRACT-04 | Phase 6 | Pending |
-| CONTRACT-05 | Phase 6 | Pending |
+| URL-01 | Phase 6 | Complete |
+| URL-02 | Phase 6 | Complete |
+| URL-03 | Phase 6 | Complete |
+| URL-04 | Phase 6 | Complete |
+| URL-05 | Phase 6 | Complete |
+| URL-06 | Phase 6 | Complete |
+| URL-07 | Phase 6 | Complete |
+| CONTRACT-01 | Phase 6 | Complete |
+| CONTRACT-02 | Phase 6 | Complete |
+| CONTRACT-03 | Phase 6 | Complete |
+| CONTRACT-04 | Phase 6 | Complete |
+| CONTRACT-05 | Phase 6 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 21 total

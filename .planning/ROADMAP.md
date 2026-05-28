@@ -20,7 +20,7 @@ The roadmap continues phase numbering from v1.0.
 | Milestone | Scope | Status | Archive |
 |-----------|-------|--------|---------|
 | v1.0 MVP | Phases 1-4 | Shipped 2026-05-28 | [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) |
-| v1.1 Semantic Search and URL Extraction | Phases 5-6 | Planned | Current |
+| v1.1 Semantic Search and URL Extraction | Phases 5-6 | Complete | Current |
 
 ## Phases
 
@@ -66,7 +66,7 @@ The roadmap continues phase numbering from v1.0.
 6. Both tools emit ordered progress tokens, typed errors, and redaction-safe structured logs.
 7. Automated coverage verifies happy paths and representative validation, model, crawl, and cleanup failure paths.
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 **UI hint:** no
 
