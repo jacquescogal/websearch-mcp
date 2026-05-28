@@ -10,6 +10,14 @@ The server is not a proxy. It provides privacy-conscious local rotation of searc
 
 Return the most relevant, low-noise web evidence to MCP clients with transparent progress updates and reproducible local operation.
 
+## Current Milestone: v1.1 Semantic Search and URL Extraction
+
+**Goal:** Add intent-aware search and direct URL crawling so MCP clients can request web evidence with clearer user intent and retrieve cleaned full-page text when they already know the source URL.
+
+**Target features:**
+- Semantic search tool that converts natural-language intent into an optimized SearXNG query while preserving the original intent for reranking, crawling, cleanup, snippets, and evidence extraction.
+- URL crawl-clean tool that accepts a URL, crawls it through crawl4ai, removes dirty page artifacts, and returns mostly full cleaned text rather than a short search-style summary.
+
 ## Requirements
 
 ### Validated
@@ -28,7 +36,11 @@ Return the most relevant, low-noise web evidence to MCP clients with transparent
 
 ### Active
 
-- [ ] Define the next milestone with `$gsd-new-milestone`.
+- [ ] Add a semantic search MCP tool that accepts natural-language intent and produces an optimized SearXNG query without losing the original user intent.
+- [ ] Pass semantic search intent through the ranking and cleanup pipeline so snippets and evidence target the requested information need.
+- [ ] Add a direct URL crawl-clean MCP tool for clients that already know the source URL.
+- [ ] Return mostly full cleaned page text for URL crawl-clean requests, removing navigation, boilerplate, scripts, ads, duplicate artifacts, and unsafe/irrelevant page clutter.
+- [ ] Preserve transparent metadata, progress tokens, typed errors, and bounded runtime behavior for both new v1.1 tools.
 
 ### Out of Scope
 
@@ -96,6 +108,8 @@ v1.0 MVP shipped on 2026-05-28. The repository now has a Docker-launched Node.js
 
 The v1.0 planning record is archived under `.planning/milestones/`. Known closeout governance gaps were accepted by the user at milestone completion and are tracked in `.planning/STATE.md`.
 
+v1.1 is scoped to two additive MCP capabilities: intent-aware semantic search and direct URL crawl-clean extraction. The milestone should reuse the existing SearXNG, crawl4ai, OpenAI model, progress, logging, and typed-error contracts rather than replacing the v1.0 pipeline.
+
 **After each phase transition** (via `$gsd-transition`):
 1. Requirements invalidated? Move to Out of Scope with reason.
 2. Requirements validated? Move to Validated with phase reference.
@@ -110,4 +124,4 @@ The v1.0 planning record is archived under `.planning/milestones/`. Known closeo
 4. Update Context with current state.
 
 ---
-*Last updated: 2026-05-28 after v1.0 milestone completion*
+*Last updated: 2026-05-28 after v1.1 milestone start*
