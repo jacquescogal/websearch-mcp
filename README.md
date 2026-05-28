@@ -1,121 +1,100 @@
 # Websearch MCP
 
-Local-first Streamable HTTP MCP service for web search workflows. The runtime provides a Dockerized MCP server, SearXNG-backed strict-safe search, crawl4ai page scraping, OpenAI structured reranking, model-based cleanup, a tool-visible v1 contract, and hourly local privacy rotation.
+Websearch MCP is a self-hostable Streamable HTTP MCP server for agent web evidence workflows. It combines SearXNG search, crawl4ai page scraping, OpenAI structured reranking, OpenAI cleanup, typed MCP errors, progress notifications, and privacy-conscious request rotation behind one Docker-launched service.
 
-The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. It is a local MCP server intended to return relevant web evidence through bounded, transparent request pipelines.
+The project is designed for agent clients that need reliable web evidence without manually stitching together search, crawling, filtering, and result cleanup. It favors bounded execution, transparent metadata, and stable contracts over raw scraping volume.
 
-## Prerequisites
+This service is not a proxy. It does not bypass access controls, paywalls, CAPTCHAs, robots restrictions, or explicit site restrictions.
 
-- Docker with Docker Compose v2
-- Node.js 24 and npm for the host-side smoke client
+## What It Demonstrates
 
-## Run With Docker
+- A production-shaped MCP integration using Streamable HTTP, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, and `prompts/get`.
+- A bounded evidence pipeline: strict safe search, reranking before crawl, selected-candidate crawling, model cleanup, partial/empty semantics, and structured result metadata.
+- Intent-aware search design: clients can either provide an exact query, provide an exact query plus intent, or let the server generate an optimized query from natural language.
+- Direct URL extraction for known sources, separate from search and reranking.
+- Operational contracts that are easy for agent clients to debug: ordered progress tokens, redaction-safe lifecycle logs, typed errors, prompt resources, and a tool-visible `contract` fallback.
 
-```bash
-cp .env.example .env
-docker compose up --build
-```
-
-The main Compose service is named `mcp-server`. Host access is published to `127.0.0.1` by default, while other containers on the same Compose network can reach the service by its service name. Compose also starts the local `searxng` service used by search and the internal `crawl4ai` service used for page scraping.
-
-Check the non-MCP health endpoint:
-
-```bash
-curl -fsS http://127.0.0.1:3000/healthz
-```
-
-Expected response:
-
-```json
-{"service":"websearch-mcp","status":"healthy","contractVersion":"v1","tools":["search","semantic_search","crawl_url","contract"]}
-```
-
-## MCP Endpoint
-
-The MCP endpoint is Streamable HTTP at:
+## Architecture
 
 ```text
-http://127.0.0.1:3000/mcp
+MCP client
+  |
+  | Streamable HTTP MCP
+  v
+Node.js TypeScript MCP server
+  |
+  | search / semantic_search
+  v
+SearXNG -> OpenAI rerank -> crawl4ai -> OpenAI cleanup -> clean evidence
+
+  |
+  | crawl_url
+  v
+URL validation -> crawl4ai -> OpenAI URL cleanup -> mostly full cleaned text
 ```
 
-For another local container in the same Compose project, use:
+Key design choices:
 
-```text
-http://mcp-server:3000/mcp
-```
+- SearXNG is the only search backend.
+- crawl4ai is the only page crawling backend.
+- `safesearch=2` is hard-forced for search.
+- Search defaults to `n=5` and caps at `WEBSEARCH_MAX_RESULTS`, default `20`.
+- Reranking happens before crawling to control cost and reduce noise.
+- Cleanup never returns raw uncleaned page text as a success fallback.
+- Progress and errors are structured for UI and agent runtime integration.
+- Privacy-conscious request rotation: session identifiers, cookie jar abstraction, cache namespace, user-agent profile, and bounded request timing rotate hourly.
 
-Generic MCP client endpoint example:
+![alt text](resources/websearch_mcp_evidence_pipeline.png)
 
-```json
-{
-  "transport": "streamable-http",
-  "url": "http://127.0.0.1:3000/mcp"
-}
-```
+## Tools
 
-`/healthz` is only an HTTP health endpoint. It is not an MCP endpoint.
-
-## Smoke Test
-
-From a clean checkout, install the host smoke-test dependencies after `package-lock.json` is present:
-
-```bash
-npm ci
-MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp
-```
-
-The normal smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status` in both text and structured output, verifies `SEARCH_START` and `SEARCH_COMPLETE` progress, reads all `websearch://` resources, and retrieves the `semantic-query`, `rerank`, `cleanup`, and `url-cleanup` prompts. It also verifies that `semantic_search`, `crawl_url`, `QUERY_GENERATED`, and semantic versus classic versus URL tool-choice guidance are discoverable without requiring a live semantic model call.
-
-For the typed-error smoke path, run:
-
-```bash
-npm run smoke:mcp:typed-error
-```
-
-That command builds the project, starts a temporary local MCP server on `127.0.0.1:31337` with an intentionally unreachable SearXNG URL, calls `search`, and verifies typed error data with `schemaVersion`, `status: "error"`, `errorCode`, `stage`, `retryable`, `safeMessage`, and `SEARCH_FAILED` progress. Override the temporary port with `WEBSEARCH_SMOKE_MANAGED_PORT`.
-
-To test a manually misconfigured running server instead, disable managed mode:
-
-```bash
-MCP_URL=http://127.0.0.1:3000/mcp WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR=false npm run smoke:mcp
-```
-
-If smoke output says `schemaVersion` or `status` is missing, the client is probably connected to a stale Docker image. Stop the stack and rebuild with `docker compose up --build`.
-
-## Search Tool Contract
-
-The MCP server exposes four tools:
-
-- `search`
-  - `query`: non-empty string
-  - `intent`: optional non-empty string for advanced intent-aware evidence shaping
-  - `n`: optional integer result count
-  - default result count: `5`
-  - maximum result count: `20` by default through `WEBSEARCH_MAX_RESULTS`
-- `semantic_search`
-  - `intent`: required non-empty natural-language information need
-  - `n`: optional integer result count
-  - default result count: `5`
-  - maximum result count: `20` by default through `WEBSEARCH_MAX_RESULTS`
-- `crawl_url`
-  - `url`: required absolute public HTTP or HTTPS URL
-  - crawls and cleans one known source URL directly
-  - does not run search or reranking
-  - returns mostly-full Markdown-like `cleanedText` plus crawl and cleanup metadata
-- `contract`
-  - no arguments
-  - returns the stable v1 contract for tool-only clients
-
-Tool choice:
+The server exposes four MCP tools.
 
 | Tool | Use When | Query Generation | Search | Rerank | Main Output |
 | --- | --- | --- | --- | --- | --- |
-| `semantic_search` | Natural-language agent task where the server should craft the query. | Runs once | Runs SearXNG | Runs | Search results with snippets, evidence, and semantic metadata |
-| `search` | Exact keyword search or client-controlled query execution. | Skipped | Runs SearXNG | Runs | Search results with snippets and evidence |
-| `search` with `intent` | Exact query must run unchanged, but evidence should follow a natural-language intent. | Skipped | Runs SearXNG | Runs with intent | Intent-aware snippets and evidence |
-| `crawl_url` | Known URL inspection where the client already has the source URL. | Skipped | Skipped | Skipped | Mostly-full Markdown-like `cleanedText` |
+| `search` | The client already knows the exact query to run. | Skipped | Runs SearXNG | Runs | Clean ranked results with snippets and evidence |
+| `search` with `intent` | The query must stay fixed, but evidence should follow a natural-language goal. | Skipped | Runs SearXNG | Runs with intent | Intent-aware snippets, evidence, and metadata |
+| `semantic_search` | The client has a natural-language information need and wants the server to craft the query. | Runs once | Runs SearXNG | Runs with intent | Clean ranked results plus generated-query metadata |
+| `crawl_url` | The client already has a source URL and wants cleaned page text. | Skipped | Skipped | Skipped | Mostly full cleaned Markdown-like text |
+| `contract` | The MCP client hides resources or prompts but can call tools. | Skipped | Skipped | Skipped | Tool-visible contract and integration docs |
 
-Use `semantic_search` as the recommended default for agent-style natural-language tasks. The server converts the intent into one optimized SearXNG query, runs the normal bounded search pipeline, and returns the same response shape as `search` with semantic metadata.
+### Classic Search
+
+Use `search` when the caller wants direct control over the executed query.
+
+```json
+{
+  "query": "MCP progress notifications",
+  "n": 5
+}
+```
+
+Use optional `intent` when the query must run unchanged but the results should be filtered and summarized for a specific information need.
+
+```json
+{
+  "query": "site:modelcontextprotocol.io progress notifications",
+  "intent": "Find implementation details for MCP progress notifications.",
+  "n": 5
+}
+```
+
+Classic search progress uses a fixed `total: 6` sequence:
+
+1. `SEARCH_START`
+2. `SEARCH_RESULTS`
+3. `RERANK_COMPLETE`
+4. `CRAWL_COMPLETE`
+5. `CLEANUP_COMPLETE`
+6. `SEARCH_COMPLETE`
+
+<example image: classic search tool call showing a clean ranked result list with snippets, evidence excerpts, source URLs, ranking metadata, crawl metadata, and SEARCH_COMPLETE progress>
+
+![classic_search_flow](resources/classic_search_flow.png)
+
+### Semantic Search
+
+Use `semantic_search` for agent-style natural-language tasks. The server generates one optimized SearXNG query, records the selected generated query in metadata, and keeps the original intent attached through ranking, crawl selection, cleanup, snippet creation, and evidence extraction.
 
 ```json
 {
@@ -124,13 +103,22 @@ Use `semantic_search` as the recommended default for agent-style natural-languag
 }
 ```
 
-Semantic responses include `meta.semantic.intent` and `meta.semantic.generatedQuery`:
+Example response shape:
 
 ```json
 {
   "schemaVersion": "v1",
   "status": "complete",
   "query": "MCP progress notifications implementation examples",
+  "results": [
+    {
+      "rank": 1,
+      "title": "Progress - Model Context Protocol",
+      "url": "https://example.com/mcp-progress",
+      "snippet": "Implementation details for progress notifications...",
+      "evidenceExcerpt": "The progress token is supplied by the client..."
+    }
+  ],
   "meta": {
     "semantic": {
       "intent": "Find current MCP progress notification documentation with implementation examples.",
@@ -144,87 +132,6 @@ Semantic responses include `meta.semantic.intent` and `meta.semantic.generatedQu
 }
 ```
 
-Use classic `search` for exact keyword searches, known queries, or client-controlled query execution:
-
-```json
-{
-  "query": "MCP progress notifications",
-  "n": 5
-}
-```
-
-Advanced clients can call `search({ query, intent, n })` when the exact query must execute unchanged but reranking, cleanup, snippets, and evidence should still follow a natural-language intent. This skips query generation and does not emit `QUERY_GENERATED`.
-
-```json
-{
-  "query": "site:modelcontextprotocol.io progress notifications",
-  "intent": "Find implementation details for MCP progress notifications.",
-  "n": 5
-}
-```
-
-Rejected semantic query candidates are debug-only. Default semantic response metadata exposes only the selected generated query, model, and rationale.
-
-Use `crawl_url` for direct known-source inspection. It validates the URL, crawls it through crawl4ai, removes dirty artifacts such as navigation, scripts, ads, duplicate page chrome, and cookie banners, then returns mostly-full Markdown-like `cleanedText`.
-
-```json
-{
-  "url": "https://example.com/source"
-}
-```
-
-`crawl_url` response statuses are `complete`, `partial`, and `empty`. `complete` means crawl and cleanup succeeded with non-empty `cleanedText`. `partial` is reserved for materially incomplete but still useful cleaned page bodies. `empty` means crawl and cleanup completed but no usable page body remained, or the crawl itself failed in a completed empty response. Cleanup model/config/schema failures return typed tool errors instead of raw crawled markdown.
-
-`crawl_url` metadata includes `sourceUrl`, title, crawl status, HTTP status, duration, attempts, cleanup status, cleanup model, removed-artifact filter summary, warnings, and counts such as `crawlAttempted`, `crawlSucceeded`, `crawlFailed`, `crawlRetried`, `cleanupSucceeded`, and `cleanupFailed`.
-
-When the MCP client requests progress for a tool call, the server emits `SEARCH_START` before SearXNG search processing begins.
-
-Runtime search requests always send SearXNG `format=json` and `safesearch=2`. JSON search output must stay enabled in the repo-owned `searxng/settings.yml` for the Compose stack.
-
-OpenAI reranking and cleanup are part of the active Phase 3 path. Set env `OPENAI_API_KEY`, `WEBSEARCH_OPENAI_RERANK_MODEL`, and `WEBSEARCH_OPENAI_NOISE_MODEL` before using real search. Missing OpenAI config fails clearly. Retryable cleanup model-call failures do not return uncleaned content or original SearXNG order; affected candidates are reported as `cleanup_failed` in cleanup metadata and the response may complete as `partial` or `empty`.
-
-The response `status` can be `complete`, `partial`, or `empty`. `complete` means the server returned the requested number of retained clean results. `partial` means at least one retained clean result was returned, but fewer than requested after crawl, cleanup filtering, or retryable cleanup model-call failures. `empty` means no clean result survived the bounded pipeline.
-
-Each result contains the original rank context, source URL, cleaned title, cleaned snippet, an evidence excerpt capped by `WEBSEARCH_CLEAN_EXCERPT_MAX_CHARS`, and source attribution for the crawled page. Response metadata includes search counts, reranking decisions, crawl attempts and failures, cleanup retained and filtered summaries, fallback crawl counts, and optional debug metadata.
-
-The search pipeline first crawls up to the requested result count, then uses additional reranked candidates as fallbacks until it reaches `n`, exhausts selected candidates, or hits `WEBSEARCH_CRAWL_MAX_PAGES`. Pages that fail to crawl, violate crawl restrictions, are filtered by cleanup, or cannot be cleaned because of a retryable cleanup model failure are reported in metadata instead of being returned as clean evidence. Cleanup model-call failures use `cleanup_failed`; cleanup configuration and cleanup schema/invariant failures still return typed tool errors with `SEARCH_FAILED`. Full cleaned debug content is disabled by default; enable `WEBSEARCH_DEBUG_METADATA=true` only for local troubleshooting.
-
-Configured local search rate limits are enforced before outbound SearXNG calls. `WEBSEARCH_SEARCH_RATE_LIMIT_PER_MINUTE` controls refill capacity and `WEBSEARCH_SEARCH_RATE_LIMIT_BURST` controls the in-process burst cap.
-
-Privacy rotation is local-only hourly rotation of the generation ID, session ID, cookie jar abstraction, cache namespace, user-agent profile, and bounded request timing. `WEBSEARCH_PRIVACY_MAX_DELAY_MS` caps the local delay at 1000 ms or less, and `WEBSEARCH_PRIVACY_USER_AGENTS` supplies the local user-agent profile list.
-
-## MCP Resources And Prompts
-
-MCP clients can inspect the stable v1 contract through static JSON resources:
-
-- `websearch://progress` documents the ordered progress enum, fixed `total: 6` sequence, `_meta` count fields, `SEARCH_COMPLETE`, and `SEARCH_FAILED`.
-- `websearch://tool-choice` documents when to use `semantic_search`, classic `search`, and advanced `search({ query, intent, n })`.
-- `websearch://prompts/semantic-query` documents the active semantic query developer instructions, `WEBSEARCH_OPENAI_QUERY_MODEL`, fallback model behavior, schema notes, and validation constraints.
-- `websearch://prompts/rerank` documents the active rerank developer instructions, `WEBSEARCH_OPENAI_RERANK_MODEL`, reason codes, schema notes, and validation constraints.
-- `websearch://prompts/cleanup` documents the active cleanup developer instructions, `WEBSEARCH_OPENAI_NOISE_MODEL`, reason codes, schema notes, and validation constraints.
-- `websearch://prompts/url-cleanup` documents the active URL cleanup developer instructions, `WEBSEARCH_OPENAI_NOISE_MODEL`, removed-artifact reason codes, mostly-full `cleanedText` schema notes, and validation constraints.
-
-The server also registers MCP prompt contracts named `semantic-query`, `rerank`, `cleanup`, and `url-cleanup`. These prompts expose the same active runtime prompt contracts as human-readable Markdown so MCP clients can review the model instructions and structured-output constraints without reading source files.
-
-Some MCP clients only show `tools/list` and `tools/call` in their UI. For those clients, call the `contract` tool. It returns the same v1 contract surface in `structuredContent`, including available methods (`tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`), tool names, resource URIs, prompt names, progress stages, typed error fields, and the safety boundary.
-
-Resource payloads are JSON objects with `schemaVersion: "v1"`. Human-readable fields use Markdown string values inside the JSON object. The resources and prompts describe only active runtime model prompts; there are no Phase 4 `search` or `crawl` prompt resources.
-
-The service is not a proxy and does not bypass access controls, paywalls, CAPTCHAs, or explicit site restrictions. Prompt and resource contracts expose instructions and schema notes only; they do not log or expose API keys, raw query text, crawled page content, cleaned excerpts, or logs.
-
-## v1 MCP Contract And Observability
-
-Search tool structured output includes `schemaVersion: "v1"`, `status`, `query`, `count`, `results`, and `meta`. Successful `status` values are `complete`, `partial`, and `empty`; all three are normal completed results.
-
-Classic `search` progress uses a fixed `total: 6` sequence:
-
-1. `SEARCH_START`
-2. `SEARCH_RESULTS`
-3. `RERANK_COMPLETE`
-4. `CRAWL_COMPLETE`
-5. `CLEANUP_COMPLETE`
-6. `SEARCH_COMPLETE`
-
 `semantic_search` progress uses `total: 7` by inserting `QUERY_GENERATED` before search execution:
 
 1. `SEARCH_START`
@@ -235,6 +142,24 @@ Classic `search` progress uses a fixed `total: 6` sequence:
 6. `CLEANUP_COMPLETE`
 7. `SEARCH_COMPLETE`
 
+Rejected generated-query candidates are debug-only. Normal responses expose the selected generated query, model, and rationale.
+
+<example image: semantic_search flow showing natural-language intent, generated query metadata, QUERY_GENERATED progress, and intent-matched evidence>
+
+![semantic_search_flow](resources/semantic_search_flow.png)
+
+### URL Crawl-Clean
+
+Use `crawl_url` when the caller already knows the source URL and wants cleaned page text rather than search-style snippets.
+
+```json
+{
+  "url": "https://example.com/source"
+}
+```
+
+`crawl_url` validates one absolute public HTTP(S) URL, rejects malformed and local/internal targets, crawls through crawl4ai, removes dirty artifacts, and returns mostly full Markdown-like `cleanedText`.
+
 `crawl_url` progress uses `total: 4`:
 
 1. `CRAWL_URL_START`
@@ -242,22 +167,160 @@ Classic `search` progress uses a fixed `total: 6` sequence:
 3. `CRAWL_URL_CLEANED`
 4. `CRAWL_URL_COMPLETE`
 
-Search execution failures emit one final `SEARCH_FAILED` progress event. Direct URL failures emit one final `CRAWL_URL_FAILED` progress event. Tool error results include JSON text and `structuredContent` with `schemaVersion: "v1"`, `status: "error"`, `errorCode`, `stage`, `retryable`, and `safeMessage`. The `safeMessage` field is stable client-facing text and does not include raw provider messages. Retryable search cleanup model-call failures that can be represented per candidate are completed responses instead, with `cleanup_failed` metadata and final `SEARCH_COMPLETE`. `crawl_url` cleanup model failures are typed errors and do not return raw uncleaned page text as success.
+Metadata includes source URL, title when available, crawl status, HTTP status when available, duration, attempts, cleanup status, cleanup model, removed-artifact summary, warnings, and counts.
 
-Structured lifecycle logs are emitted as JSON objects with request ID, stage, status, duration, query hash or URL hash, requested/returned counts, crawl failure counts, cleanup filtered counts, and error code when applicable. Logs do not include raw query text, raw URL strings, crawled markdown, cleanedText, cleaned excerpts, API keys, or raw upstream provider messages.
+<example image: crawl_url tool call showing validated URL input, cleanedText preview, crawl metadata, cleanup metadata, and CRAWL_URL_COMPLETE progress>
 
-Final local verification:
+![crawl_url_flow](resources/crawl_url_flow.png)
+
+## Run With Docker
+
+Prerequisites:
+
+- Docker with Docker Compose v2
+- Node.js 24 and npm for host-side tests and smoke scripts
+
+Start the stack:
 
 ```bash
-npm test
-npm run typecheck
-npm run build
-docker compose config >/tmp/websearch-compose-phase4.yml
+cp .env.example .env
+docker compose up --build
+```
+
+The main service is `mcp-server`. The default development binding publishes the MCP server on `127.0.0.1`; SearXNG and crawl4ai run inside the Compose network.
+
+Check health:
+
+```bash
+curl -fsS http://127.0.0.1:3000/healthz
+```
+
+Expected shape:
+
+```json
+{
+  "service": "websearch-mcp",
+  "status": "healthy",
+  "contractVersion": "v1",
+  "tools": ["search", "semantic_search", "crawl_url", "contract"]
+}
+```
+
+## MCP Endpoint
+
+The Streamable HTTP MCP endpoint is:
+
+```text
+http://127.0.0.1:3000/mcp
+```
+
+For another container in the same Compose project:
+
+```text
+http://mcp-server:3000/mcp
+```
+
+Generic MCP client config:
+
+```json
+{
+  "transport": "streamable-http",
+  "url": "http://127.0.0.1:3000/mcp"
+}
+```
+
+`/healthz` is only an HTTP health endpoint. It is not an MCP endpoint.
+
+## Contract Discovery
+
+MCP clients can inspect stable integration docs through resources and prompts:
+
+- `websearch://progress`
+- `websearch://tool-choice`
+- `websearch://prompts/semantic-query`
+- `websearch://prompts/rerank`
+- `websearch://prompts/cleanup`
+- `websearch://prompts/url-cleanup`
+
+Registered prompt contracts:
+
+- `semantic-query`
+- `rerank`
+- `cleanup`
+- `url-cleanup`
+
+Some clients expose only `tools/list` and `tools/call`. In that case, call `contract`. It returns the same v1 contract surface in `structuredContent`, including available methods, tool names, resource URIs, prompt names, progress stages, typed error fields, and the safety boundary.
+
+Resource payloads are JSON objects with `schemaVersion: "v1"`. Human-readable documentation is embedded as Markdown string fields.
+
+## Errors, Statuses, And Logs
+
+Successful search responses use:
+
+- `complete`: requested count was returned.
+- `partial`: at least one clean result was returned, but fewer than requested.
+- `empty`: no clean result survived the bounded pipeline.
+
+Tool errors include JSON text and `structuredContent` with:
+
+```json
+{
+  "schemaVersion": "v1",
+  "status": "error",
+  "errorCode": "SEARCH_BACKEND_ERROR",
+  "stage": "search",
+  "retryable": true,
+  "safeMessage": "Search backend failed; retry later."
+}
+```
+
+Search execution failures emit a final `SEARCH_FAILED` progress event. Direct URL failures emit a final `CRAWL_URL_FAILED` progress event.
+
+Retryable search cleanup model-call failures can complete as `partial` or `empty` with `cleanup_failed` metadata. Cleanup configuration and schema/invariant failures remain typed errors. `crawl_url` cleanup model failures are typed errors and do not return raw uncleaned page text as success.
+
+Structured lifecycle logs are JSON objects with request ID, stage, status, duration, query hash or URL hash, counts, and retryable error metadata. Logs do not include raw query text, raw URL strings, crawled markdown, cleaned text, cleaned excerpts, API keys, or raw upstream provider messages.
+
+## Smoke Tests
+
+Install dependencies:
+
+```bash
+npm ci
+```
+
+Run the normal MCP smoke test against a running stack:
+
+```bash
+MCP_URL=http://127.0.0.1:3000/mcp npm run smoke:mcp
+```
+
+The smoke client connects to `/mcp`, lists tools, calls `contract`, calls `search`, checks `schemaVersion: "v1"` and `status`, verifies progress events, reads all `websearch://` resources, and retrieves the registered prompt contracts. It also verifies that `semantic_search`, `crawl_url`, `QUERY_GENERATED`, and tool-choice guidance are discoverable without requiring a live semantic model call.
+
+Run the deterministic typed-error path:
+
+```bash
+npm run smoke:mcp:typed-error
+```
+
+That command starts a temporary MCP server on `127.0.0.1:31337` with an intentionally unreachable SearXNG URL, calls `search`, and verifies typed error data plus `SEARCH_FAILED` progress. Override the temporary port with `WEBSEARCH_SMOKE_MANAGED_PORT`.
+
+To test a manually misconfigured running server:
+
+```bash
+MCP_URL=http://127.0.0.1:3000/mcp WEBSEARCH_SMOKE_EXPECT_TYPED_ERROR=true WEBSEARCH_SMOKE_MANAGED_TYPED_ERROR=false npm run smoke:mcp
+```
+
+If smoke output says `schemaVersion` or `status` is missing, the client is probably connected to a stale Docker image. Stop the stack and rebuild with:
+
+```bash
+docker compose up --build
 ```
 
 ## Environment
 
-Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables are:
+Copy `.env.example` to `.env` before running Compose.
+
+Core variables:
 
 - `WEBSEARCH_BIND_HOST`
 - `WEBSEARCH_MCP_HOST`
@@ -273,7 +336,7 @@ Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables a
 - `WEBSEARCH_CRAWL_TIMEOUT_MS`
 - `WEBSEARCH_CRAWL_CONCURRENCY`
 - `WEBSEARCH_CRAWL_MAX_PAGES`
-- `OPENAI_API_KEY` (env)
+- `OPENAI_API_KEY`
 - `WEBSEARCH_OPENAI_QUERY_MODEL`
 - `WEBSEARCH_OPENAI_RERANK_MODEL`
 - `WEBSEARCH_OPENAI_NOISE_MODEL`
@@ -287,15 +350,42 @@ Copy `.env.example` to `.env` before running Compose. Active Phase 3 variables a
 - `WEBSEARCH_PRIVACY_MAX_DELAY_MS`
 - `WEBSEARCH_PRIVACY_USER_AGENTS`
 
-`WEBSEARCH_CRAWL_MAX_PAGES` caps how many pages the pipeline can scrape for one search call, including fallback candidates. `WEBSEARCH_DEBUG_METADATA=false` keeps full cleaned page text out of normal responses.
+`WEBSEARCH_CRAWL_MAX_PAGES` caps how many pages the search pipeline can scrape for one search call, including fallback candidates. `WEBSEARCH_DEBUG_METADATA=false` keeps full cleaned page text out of normal search responses.
 
 `.env.example` also reserves future `WEBSEARCH_OPENAI_CONCURRENCY`, `WEBSEARCH_REQUEST_TIMEOUT_MS`, and `WEBSEARCH_PIPELINE_CONCURRENCY` knobs. They are documented for continuity but are not part of the current active runtime contract.
 
+## Verification
+
+Local verification commands:
+
+```bash
+npm test
+npm run typecheck
+npm run build
+docker compose config >/tmp/websearch-compose.yml
+```
+
 ## Current Scope
 
-The service intentionally has no stdio transport, stdio wrapper, or stdio bridge.
+Included:
 
-The service also intentionally has no legacy SSE endpoint, database, browser UI, or authentication layer. Those concerns are reserved for later phases.
+- Streamable HTTP MCP endpoint.
+- Docker Compose runtime.
+- SearXNG search.
+- crawl4ai scraping.
+- OpenAI semantic query generation, reranking, and cleanup.
+- Tool-visible contract fallback.
+- MCP resources and prompt contracts.
+- Typed errors, progress tokens, and redaction-safe lifecycle logs.
+
+Intentionally not included:
+
+- stdio transport, stdio wrapper, or stdio bridge.
+- legacy SSE endpoint.
+- browser UI.
+- database.
+- authentication layer.
+- proxy, VPN, Tor, or access-control bypass behavior.
 
 ## Stop
 
